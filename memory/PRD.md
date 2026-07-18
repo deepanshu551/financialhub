@@ -12,15 +12,19 @@ Build a production-ready Personal Finance Management Web Application - a complet
 - Indian family head managing wealth for entire family
 - Individual investor tracking personal finances
 
+### Iteration 4 (Feb 2026) - Calculators + Theme Toggle
+- **3 New Calculators**: Retirement Planner (corpus + monthly SIP based on inflation & pre/post return rates), Emergency Fund (target + shortfall + progress with save-months countdown), Net Worth Forecast (compounded + SIP with 5-year milestones)
+- **Dark/Light Mode Toggle**: Sun/Moon icon in Header, persisted in localStorage, CSS attribute-based overrides (`[data-theme='light']`) so all 17 pages switch instantly without refactoring
+- Calculators tab count: 9 (SIP, Lumpsum, FD, EMI, PPF, Inflation, Retirement, Emergency, Forecast)
+- ThemeProvider wraps entire app (works on login/register too)
+
 ## What's Been Implemented
 
-### Iteration 1 (Feb 2026) - MVP Core
-- JWT Authentication (login/register/logout, brute-force protection, admin seeding)
-- Dashboard with Net Worth hero, metric cards, charts, quick actions
-- 5 Core Modules: Expenses, Income, Mutual Funds, Stocks (with routing stubs)
+### Iteration 1 - MVP Core
+- JWT Authentication, Dashboard, Expenses, Income, Mutual Funds, Stocks
 
-### Iteration 2 (Feb 2026) - Bug Fix
-- Fixed KeyError 'id' in all authenticated routes by normalizing user dict
+### Iteration 2 - Bug Fix
+- Fixed KeyError 'id' in authenticated routes
 
 ### Iteration 3 (Feb 2026) - Full Expansion (Current)
 **P0 Modules Added:**
