@@ -67,6 +67,42 @@ h1, h2, h3, h4, h5, h6 {
     -webkit-backdrop-filter: blur(24px) saturate(150%);
 }
 
+/* ===== LIGHT THEME OVERRIDES ===== */
+[data-theme='light'] body {
+    background: #F5F5F4;
+    color: #1F2937;
+}
+
+[data-theme='light'] .bg-\[\#060908\] { background-color: #F5F5F4 !important; }
+[data-theme='light'] .bg-\[\#0C1310\] { background-color: #FFFFFF !important; }
+[data-theme='light'] .bg-\[\#0C1310\]\/60 { background-color: rgba(255, 255, 255, 0.85) !important; }
+[data-theme='light'] .bg-\[\#0C1310\]\/90 { background-color: rgba(255, 255, 255, 0.95) !important; }
+[data-theme='light'] .bg-\[\#060908\]\/40 { background-color: rgba(0, 0, 0, 0.03) !important; }
+[data-theme='light'] .bg-\[\#060908\]\/60 { background-color: rgba(0, 0, 0, 0.05) !important; }
+[data-theme='light'] .bg-\[\#060908\]\/80 { background-color: rgba(255, 255, 255, 0.9) !important; }
+
+[data-theme='light'] .text-white { color: #111827 !important; }
+[data-theme='light'] .text-\[\#9CA3AF\] { color: #4B5563 !important; }
+[data-theme='light'] .text-\[\#6B7280\] { color: #6B7280 !important; }
+
+[data-theme='light'] .border-white\/5 { border-color: rgba(0, 0, 0, 0.06) !important; }
+[data-theme='light'] .border-white\/10 { border-color: rgba(0, 0, 0, 0.1) !important; }
+[data-theme='light'] .border-white\/20 { border-color: rgba(0, 0, 0, 0.15) !important; }
+
+[data-theme='light'] .hover\:bg-white\/5:hover { background-color: rgba(0, 0, 0, 0.03) !important; }
+[data-theme='light'] .hover\:bg-white\/10:hover { background-color: rgba(0, 0, 0, 0.06) !important; }
+[data-theme='light'] .focus\:bg-white\/5:focus { background-color: rgba(0, 0, 0, 0.03) !important; }
+[data-theme='light'] .bg-white\/5 { background-color: rgba(0, 0, 0, 0.03) !important; }
+
+[data-theme='light'] .placeholder\:text-\[\#6B7280\]::placeholder { color: #9CA3AF !important; }
+
+[data-theme='light'] input,
+[data-theme='light'] textarea,
+[data-theme='light'] select,
+[data-theme='light'] [role="combobox"] {
+    color: #111827 !important;
+}
+
 @layer base {
     [data-debug-wrapper="true"] {
         display: contents !important;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFamily } from '@/contexts/FamilyContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -10,12 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { User, SignOut, CaretDown } from '@phosphor-icons/react';
+import { User, SignOut, CaretDown, Sun, Moon } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 
 const Header = () => {
   const { user, logout } = useAuth();
   const { selectedMember, setSelectedMember, familyMembers } = useFamily();
+  const { theme, toggleTheme, isDark } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -41,6 +43,16 @@ const Header = () => {
         </div>
 
         <div className="flex items-center gap-4">
+          {/* Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            data-testid="theme-toggle"
+            className="w-10 h-10 rounded-xl bg-[#0C1310] border border-white/5 hover:border-white/10 flex items-center justify-center transition-colors"
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {isDark ? <Sun size={18} weight="duotone" className="text-[#FBBF24]" /> : <Moon size={18} weight="duotone" className="text-[#FBBF24]" />}
+          </button>
+
           {/* Family Member Switcher */}
           <DropdownMenu>
             <DropdownMenuTrigger data-testid="family-switcher" className="flex items-center gap-2 px-4 py-2 bg-[#0C1310] border border-white/5 rounded-xl hover:border-white/10 transition-colors">
