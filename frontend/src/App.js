@@ -1,55 +1,143 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { FamilyProvider } from '@/contexts/FamilyContext';
+import { Toaster } from '@/components/ui/sonner';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import Login from '@/pages/Login';
+import Register from '@/pages/Register';
+import Dashboard from '@/pages/Dashboard';
+import Expenses from '@/pages/Expenses';
+import Income from '@/pages/Income';
+import MutualFunds from '@/pages/MutualFunds';
+import Stocks from '@/pages/Stocks';
+import '@/App.css';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <FamilyProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/expenses"
+                element={
+                  <ProtectedRoute>
+                    <Expenses />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/income"
+                element={
+                  <ProtectedRoute>
+                    <Income />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/mutual-funds"
+                element={
+                  <ProtectedRoute>
+                    <MutualFunds />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/stocks"
+                element={
+                  <ProtectedRoute>
+                    <Stocks />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/fd"
+                element={
+                  <ProtectedRoute>
+                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
+                      <p>Fixed Deposits - Coming Soon</p>
+                    </div>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/goals"
+                element={
+                  <ProtectedRoute>
+                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
+                      <p>Goals - Coming Soon</p>
+                    </div>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/insurance"
+                element={
+                  <ProtectedRoute>
+                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
+                      <p>Insurance - Coming Soon</p>
+                    </div>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/transactions"
+                element={
+                  <ProtectedRoute>
+                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
+                      <p>Transactions - Coming Soon</p>
+                    </div>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/notifications"
+                element={
+                  <ProtectedRoute>
+                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
+                      <p>Notifications - Coming Soon</p>
+                    </div>
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </BrowserRouter>
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              style: {
+                background: '#0C1310',
+                color: '#FFFFFF',
+                border: '1px solid rgba(255,255,255,0.1)',
+              },
+            }}
+          />
+        </FamilyProvider>
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }
 
