@@ -18,8 +18,10 @@ from auth import hash_password, verify_password, create_access_token, create_ref
 from models import (
     UserRegister, UserLogin, UserResponse, 
     ExpenseCreate, IncomeCreate, MutualFundCreate, StockCreate,
-    FixedDepositCreate, PPFCreate, FamilyMember
+    FixedDepositCreate, PPFCreate, FamilyMember,
+    GoalCreate, LoanCreate, InsuranceCreate, RealEstateCreate, GoldCreate
 )
+import httpx
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -416,6 +418,330 @@ async def get_expense_by_category(user: dict = Depends(current_user)):
         category_totals[category] = category_totals.get(category, 0) + expense["amount"]
     
     return [{"category": k, "amount": v} for k, v in category_totals.items()]
+
+# ============ GENERIC CRUD HELPER ============
+
+def build_crud_routes(prefix: str, collection_name: str, model_class, entity_name: str):
+    """Create standard CRUD routes for a collection."""
+    
+    @api_router.get(f"/{prefix}")
+    async def get_items(user: dict = Depends(current_user)):
+        items = await db[collection_name].find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+        return items
+    get_items.__name__ = f"get_{collection_name}"
+    
+    @api_router.post(f"/{prefix}")
+    async def create_item(item: model_class, user: dict = Depends(current_user)):
+        item_doc = item.model_dump()
+        item_doc["user_id"] = user["id"]
+        item_doc["id"] = str(ObjectId())
+        item_doc["created_at"] = datetime.now(timezone.utc)
+        await db[collection_name].insert_one(item_doc)
+        item_doc.pop("_id", None)
+        return item_doc
+    create_item.__name__ = f"create_{collection_name}"
+    
+    @api_router.delete(f"/{prefix}/{{item_id}}")
+    async def delete_item(item_id: str, user: dict = Depends(current_user)):
+        result = await db[collection_name].delete_one({"id": item_id, "user_id": user["id"]})
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail=f"{entity_name} not found")
+        return {"message": f"{entity_name} deleted"}
+    delete_item.__name__ = f"delete_{collection_name}"
+
+# ============ FIXED DEPOSIT ROUTES ============
+build_crud_routes("fixed-deposits", "fixed_deposits", FixedDepositCreate, "Fixed Deposit")
+
+# ============ PPF ROUTES ============
+build_crud_routes("ppf", "ppf_accounts", PPFCreate, "PPF Account")
+
+# ============ GOALS ROUTES ============
+build_crud_routes("goals", "goals", GoalCreate, "Goal")
+
+# ============ LOAN ROUTES ============
+build_crud_routes("loans", "loans", LoanCreate, "Loan")
+
+# ============ INSURANCE ROUTES ============
+build_crud_routes("insurance", "insurance", InsuranceCreate, "Insurance Policy")
+
+# ============ REAL ESTATE ROUTES ============
+build_crud_routes("real-estate", "real_estate", RealEstateCreate, "Real Estate")
+
+# ============ GOLD ROUTES ============
+build_crud_routes("gold", "gold", GoldCreate, "Gold")
+
+# ============ UNIFIED TRANSACTIONS ROUTE ============
+
+@api_router.get("/transactions/all")
+async def get_all_transactions(user: dict = Depends(current_user)):
+    """Unified transaction history across expenses, income, mutual funds, stocks."""
+    transactions = []
+    
+    # Expenses
+    expenses = await db.expenses.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
+    for e in expenses:
+        transactions.append({
+            "id": e["id"],
+            "type": "expense",
+            "amount": e["amount"],
+            "description": e.get("description") or e["category"],
+            "category": e["category"],
+            "date": e["date"],
+        })
+    
+    # Income
+    income = await db.income.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
+    for i in income:
+        transactions.append({
+            "id": i["id"],
+            "type": "income",
+            "amount": i["amount"],
+            "description": i.get("description") or i["source"],
+            "category": i["source"],
+            "date": i["date"],
+        })
+    
+    # Mutual Fund Investments
+    funds = await db.mutual_funds.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
+    for f in funds:
+        transactions.append({
+            "id": f["id"],
+            "type": "investment",
+            "amount": f["invested_value"],
+            "description": f["scheme_name"],
+            "category": f"{f['amc']} - {f['investment_type']}",
+            "date": f["purchase_date"],
+        })
+    
+    # Stock Investments
+    stocks = await db.stocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
+    for s in stocks:
+        transactions.append({
+            "id": s["id"],
+            "type": "investment",
+            "amount": s["quantity"] * s["average_price"],
+            "description": s["stock_name"],
+            "category": f"{s['ticker']} ({s['exchange']})",
+            "date": s["purchase_date"],
+        })
+    
+    # Sort by date descending
+    transactions.sort(key=lambda x: x["date"], reverse=True)
+    return transactions
+
+# ============ NOTIFICATIONS ROUTE ============
+
+@api_router.get("/notifications")
+async def get_notifications(user: dict = Depends(current_user)):
+    """Generate notifications from upcoming SIPs, EMIs, FD maturity, Insurance renewal."""
+    now = datetime.now(timezone.utc)
+    upcoming_days = 30
+    notifications = []
+    
+    # Upcoming SIPs
+    funds = await db.mutual_funds.find({
+        "user_id": user["id"],
+        "next_sip_date": {"$exists": True, "$ne": None}
+    }, {"_id": 0}).to_list(500)
+    for f in funds:
+        if f.get("next_sip_date"):
+            try:
+                sip_date = f["next_sip_date"] if isinstance(f["next_sip_date"], datetime) else datetime.fromisoformat(str(f["next_sip_date"]).replace("Z", "+00:00"))
+                if sip_date.tzinfo is None:
+                    sip_date = sip_date.replace(tzinfo=timezone.utc)
+                days_until = (sip_date - now).days
+                if 0 <= days_until <= upcoming_days:
+                    notifications.append({
+                        "id": f"sip-{f['id']}",
+                        "type": "SIP",
+                        "title": f"Upcoming SIP: {f['scheme_name']}",
+                        "description": f"\u20b9{f.get('sip_amount', 0):,.0f} on {sip_date.strftime('%d %b %Y')}",
+                        "date": sip_date.isoformat(),
+                        "priority": "medium",
+                    })
+            except Exception:
+                pass
+    
+    # FD Maturity
+    fds = await db.fixed_deposits.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
+    for fd in fds:
+        try:
+            maturity_date = fd["maturity_date"] if isinstance(fd["maturity_date"], datetime) else datetime.fromisoformat(str(fd["maturity_date"]).replace("Z", "+00:00"))
+            if maturity_date.tzinfo is None:
+                maturity_date = maturity_date.replace(tzinfo=timezone.utc)
+            days_until = (maturity_date - now).days
+            if 0 <= days_until <= upcoming_days:
+                notifications.append({
+                    "id": f"fd-{fd['id']}",
+                    "type": "FD Maturity",
+                    "title": f"FD Maturity: {fd['bank']}",
+                    "description": f"\u20b9{fd['maturity_amount']:,.0f} on {maturity_date.strftime('%d %b %Y')}",
+                    "date": maturity_date.isoformat(),
+                    "priority": "high",
+                })
+        except Exception:
+            pass
+    
+    # Insurance Renewal
+    policies = await db.insurance.find({"user_id": user["id"]}, {"_id": 0}).to_list(500)
+    for p in policies:
+        try:
+            renewal_date = p["renewal_date"] if isinstance(p["renewal_date"], datetime) else datetime.fromisoformat(str(p["renewal_date"]).replace("Z", "+00:00"))
+            if renewal_date.tzinfo is None:
+                renewal_date = renewal_date.replace(tzinfo=timezone.utc)
+            days_until = (renewal_date - now).days
+            if 0 <= days_until <= upcoming_days:
+                notifications.append({
+                    "id": f"ins-{p['id']}",
+                    "type": "Insurance Renewal",
+                    "title": f"Renewal: {p['policy_name']}",
+                    "description": f"Premium \u20b9{p['premium']:,.0f} due on {renewal_date.strftime('%d %b %Y')}",
+                    "date": renewal_date.isoformat(),
+                    "priority": "high",
+                })
+        except Exception:
+            pass
+    
+    # Sort by date ascending
+    notifications.sort(key=lambda x: x["date"])
+    return notifications
+
+# ============ ENHANCED DASHBOARD SUMMARY ============
+
+@api_router.get("/dashboard/full-summary")
+async def get_full_dashboard_summary(user: dict = Depends(current_user)):
+    """Complete dashboard with all asset classes."""
+    now = datetime.now(timezone.utc)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    
+    # Fetch all data in parallel
+    expenses = await db.expenses.find({"user_id": user["id"], "date": {"$gte": month_start}}, {"_id": 0}).to_list(1000)
+    income_list = await db.income.find({"user_id": user["id"], "date": {"$gte": month_start}}, {"_id": 0}).to_list(1000)
+    mf_list = await db.mutual_funds.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    stocks_list = await db.stocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    fds = await db.fixed_deposits.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    ppfs = await db.ppf_accounts.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    loans = await db.loans.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    real_estate = await db.real_estate.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    gold = await db.gold.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    
+    mf_current = sum(f["current_value"] for f in mf_list)
+    mf_invested = sum(f["invested_value"] for f in mf_list)
+    stocks_current = sum(s["quantity"] * s["current_price"] for s in stocks_list)
+    stocks_invested = sum(s["quantity"] * s["average_price"] for s in stocks_list)
+    fd_total = sum(fd["principal"] for fd in fds)
+    ppf_total = sum(p["current_balance"] for p in ppfs)
+    loan_outstanding = sum(l["outstanding"] for l in loans)
+    real_estate_value = sum(r["current_market_value"] for r in real_estate)
+    gold_value = sum(g["current_price"] for g in gold)
+    
+    total_assets = mf_current + stocks_current + fd_total + ppf_total + real_estate_value + gold_value
+    net_worth = total_assets - loan_outstanding
+    todays_gain = (mf_current - mf_invested) + (stocks_current - stocks_invested)
+    
+    return {
+        "net_worth": net_worth,
+        "total_assets": total_assets,
+        "todays_gain": todays_gain,
+        "monthly_expense": sum(e["amount"] for e in expenses),
+        "monthly_income": sum(i["amount"] for i in income_list),
+        "mutual_fund_value": mf_current,
+        "stocks_value": stocks_current,
+        "fd_value": fd_total,
+        "ppf_value": ppf_total,
+        "real_estate_value": real_estate_value,
+        "gold_value": gold_value,
+        "loan_outstanding": loan_outstanding,
+        "cash": 0,
+        "bank_balance": 0,
+    }
+
+@api_router.get("/dashboard/asset-allocation")
+async def get_asset_allocation(user: dict = Depends(current_user)):
+    """Asset allocation across all asset classes."""
+    mf_list = await db.mutual_funds.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    stocks_list = await db.stocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    fds = await db.fixed_deposits.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    ppfs = await db.ppf_accounts.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    real_estate = await db.real_estate.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    gold = await db.gold.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    
+    allocation = [
+        {"name": "Mutual Funds", "value": sum(f["current_value"] for f in mf_list)},
+        {"name": "Stocks", "value": sum(s["quantity"] * s["current_price"] for s in stocks_list)},
+        {"name": "Fixed Deposits", "value": sum(fd["principal"] for fd in fds)},
+        {"name": "PPF", "value": sum(p["current_balance"] for p in ppfs)},
+        {"name": "Real Estate", "value": sum(r["current_market_value"] for r in real_estate)},
+        {"name": "Gold", "value": sum(g["current_price"] for g in gold)},
+    ]
+    
+    total = sum(a["value"] for a in allocation) or 1
+    return [{**a, "percentage": round((a["value"] / total) * 100, 1)} for a in allocation if a["value"] > 0]
+
+# ============ ALPHA VANTAGE ROUTES ============
+
+@api_router.get("/market/quote/{symbol}")
+async def get_stock_quote(symbol: str, user: dict = Depends(current_user)):
+    """Fetch real-time stock quote from Alpha Vantage."""
+    api_key = os.environ.get("ALPHA_VANTAGE_KEY", "demo")
+    if not api_key or api_key == "demo":
+        # Return mock data if key not configured
+        return {
+            "symbol": symbol,
+            "price": 0,
+            "change": 0,
+            "change_percent": "0%",
+            "note": "Alpha Vantage API key not configured. Set ALPHA_VANTAGE_KEY in backend/.env"
+        }
+    
+    url = f"https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol={symbol}&apikey={api_key}"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as http_client:
+            response = await http_client.get(url)
+            data = response.json()
+            quote = data.get("Global Quote", {})
+            if not quote:
+                return {"symbol": symbol, "price": 0, "change": 0, "change_percent": "0%", "error": "No data"}
+            return {
+                "symbol": quote.get("01. symbol", symbol),
+                "price": float(quote.get("05. price", 0)),
+                "change": float(quote.get("09. change", 0)),
+                "change_percent": quote.get("10. change percent", "0%"),
+                "volume": int(quote.get("06. volume", 0)),
+                "last_updated": quote.get("07. latest trading day", ""),
+            }
+    except Exception as e:
+        logging.error(f"Alpha Vantage error for {symbol}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch quote: {str(e)}")
+
+@api_router.get("/market/search")
+async def search_symbol(keywords: str, user: dict = Depends(current_user)):
+    """Search stocks by keyword using Alpha Vantage."""
+    api_key = os.environ.get("ALPHA_VANTAGE_KEY", "demo")
+    if not api_key or api_key == "demo":
+        return {"results": [], "note": "Alpha Vantage API key not configured"}
+    
+    url = f"https://www.alphavantage.co/query?function=SYMBOL_SEARCH&keywords={keywords}&apikey={api_key}"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as http_client:
+            response = await http_client.get(url)
+            data = response.json()
+            matches = data.get("bestMatches", [])
+            return {
+                "results": [
+                    {
+                        "symbol": m.get("1. symbol"),
+                        "name": m.get("2. name"),
+                        "type": m.get("3. type"),
+                        "region": m.get("4. region"),
+                        "currency": m.get("8. currency"),
+                    }
+                    for m in matches[:10]
+                ]
+            }
+    except Exception as e:
+        logging.error(f"Alpha Vantage search error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to search: {str(e)}")
 
 # Include the router in the main app
 app.include_router(api_router)

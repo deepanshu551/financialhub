@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 3 full e2e testing for Wealth Dashboard (Fixed Deposits, PPF, Goals, Transactions, Loans, Insurance, Real Estate, Gold, Reports, Analytics, Notifications, Calculators). Backend: 41/41 pytest tests passed (auth, all 7 new CRUD resources, transactions/all, notifications, dashboard/full-summary, dashboard/asset-allocation, market/quote stub, protected route checks). Frontend Playwright: successful login, all 17 routes render without errors, FD add flow persists via API, all 6 calculator tabs switchable, transactions search+filter work, Reports page generates and downloads PDF (Net_Worth_Report_2026-07-18.pdf), Analytics shows Financial Health Score, Sidebar shows all 5 groups. No blocking issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard/Analytics", "issues": ["Recharts still logs 'width(-1) height(-1) of chart should be greater than 0' warnings (carried over from iteration 2). Set minHeight/aspect on ResponsiveContainer to silence."]},
+      {"screen": "Dashboard", "issues": ["Legacy /dashboard/summary is still consumed by Dashboard.js (only Analytics/Reports use /dashboard/full-summary). Review request mentioned 'Dashboard now uses /dashboard/full-summary' – Dashboard.js was not updated so FD/PPF/Real-Estate/Gold/Loan values are NOT reflected on the main Dashboard cards (they only show MF & Stocks). Users must open Analytics or Reports to see complete net worth including FDs, PPF, Real Estate, Gold and Loan Outstanding."]},
+      {"screen": "Sidebar", "issues": ["'Fixed Deposits' and 'Loans' use the same Bank icon — visually confusing when scanning navigation."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Update Dashboard.js to consume /api/dashboard/full-summary so main Dashboard cards include FD, PPF, Gold, Real Estate values and Loan outstanding (currently missing – Dashboard still calls legacy /dashboard/summary).",
+    "(Optional) Silence Recharts width(-1)/height(-1) warnings by giving ResponsiveContainer a minHeight or aspect prop.",
+    "(Optional) Differentiate Sidebar icons for Fixed Deposits vs Loans (both use Bank icon).",
+    "(Optional) Add a shared helper to normalise renewal/maturity/next_sip date parsing – currently duplicated in notifications route with 3 try/except blocks (server.py lines 546-603)."
+  ],
+  "critical_code_review_comments": [
+    "server.py build_crud_routes helper is elegant, but the generated route handlers do not use FastAPI Depends syntax cleanly – the closure references db/api_router directly and would silently break if names shadow. Consider explicit registration.",
+    "server.py Dashboard.js API inconsistency: Dashboard uses /dashboard/summary (only MF+Stocks), while /dashboard/full-summary exists and is only used by Analytics.js and Reports.js. This is a functional gap – Dashboard cards understate total assets and net worth for users with FDs/PPF/Gold/Real-Estate.",
+    "server.py notifications endpoint (lines 534-607): three near-identical try/except date-parse blocks. Extract a helper to keep DRY (>10 lines duplicated).",
+    "Alpha Vantage stub returns HTTP 200 with note when key=='demo'. Fine for MVP, but consider 503/501 or a flag to make client-side handling clearer.",
+    "server.py CORS: allow_origins uses os.environ.get('FRONTEND_URL', 'http://localhost:3000'). Per env rules, defaults should be omitted so misconfig fails fast. Low priority.",
+    "auth.py + server.py: login endpoint records failed attempts by (ip:email) but does not clear stale locked_until entries beyond deleting on success – no TTL index. Long-term DB growth risk (carried from iteration 2).",
+    "Reports.js: PDF generation is entirely client-side via jspdf/jspdf-autotable. Works but limits report content to what's in browser memory. Acceptable per problem statement.",
+    "Frontend: /app/frontend/src/pages/Insurance.js, RealEstate.js, Gold.js, Loans.js and others not reviewed line-by-line, but all rendered without runtime errors during route walk-through.",
+    "Sidebar.js: Bank icon reused for both Fixed Deposits and Loans – minor UX issue.",
+    "Multiple pages define their own axios calls inline (fetch functions duplicated) – consider a small hook to keep DRY.",
+    "backend_test.py cleanup: relies on test class attributes; if a test between create and cleanup fails, resources leak. For now acceptable."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (rewritten – added 25 new tests for FD, PPF, Goals, Loans, Insurance, Real Estate, Gold, transactions/all, notifications, full-summary, asset-allocation, market/quote stub, protected-route parametrized checks)"
+  ],
+  "success_rate": {"backend": "100% (41/41)", "frontend": "100% (17/17 routes, plus FD add, Calculators tabs, Transactions filters, PDF download, Analytics health score, Sidebar groups)"},
+  "test_credentials": "admin@wealthdashboard.com / admin123 (admin) – working. user@test.com / user123 (user) – seeded, not exercised in iteration 3.",
+  "seed_data_creation": "Backend tests created and cleaned up FD (TEST_SBI), PPF, Goal (TEST_Buy House), Real Estate (TEST_Villa), Gold (TEST_Necklace). Loan and Insurance temporarily created for notification test then cleaned in TestZzCleanup. Frontend UI created 1 FD (TEST_UI_BANK) that was NOT cleaned up – left behind for main agent visibility.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All new iteration-3 endpoints and pages pass. Backend 41/41 pytest. Frontend all routes load, FD add works, Calculators tabs switch, Reports PDF downloads, Analytics Financial Health Score renders, Sidebar has 5 groups. Only functional gap: Dashboard.js still uses legacy /dashboard/summary, so main Dashboard cards do NOT include FD/PPF/Gold/Real-Estate/Loans values (Analytics & Reports do). Minor cosmetic issues: Recharts width(-1) warnings, Bank icon reuse for FD and Loans. Alpha Vantage stub correctly returns 'note' field when key=='demo' as expected.",
+  "rca of the issue": "N/A – no new bugs. Dashboard-vs-full-summary is a design/completeness gap, not a bug."
+}

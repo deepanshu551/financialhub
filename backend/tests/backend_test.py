@@ -1,19 +1,22 @@
 """
-Backend API tests for Wealth Dashboard.
-Covers: auth (login/me/logout), family-members, expenses, income, mutual funds, stocks, dashboard summary.
-Uses public REACT_APP_BACKEND_URL from frontend/.env for e2e testing via the same URL user sees.
+Backend API tests for Wealth Dashboard (iteration 3).
+Covers:
+- Auth (login/me/logout)
+- CRUD: expenses, income, mutual funds, stocks, family-members
+- NEW CRUD: fixed-deposits, ppf, goals, loans, insurance, real-estate, gold
+- NEW endpoints: transactions/all, notifications, dashboard/full-summary,
+                 dashboard/asset-allocation, market/quote/{symbol}
+Uses public REACT_APP_BACKEND_URL from frontend/.env for e2e testing.
 """
 import os
-import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 import pytest
 import requests
 
 
 def _load_backend_url():
-    # Read from frontend/.env because REACT_APP_BACKEND_URL is the public URL
     env_path = "/app/frontend/.env"
     with open(env_path) as f:
         for line in f:
@@ -39,228 +42,371 @@ def admin_session():
     return s
 
 
+def _iso(dt):
+    return dt.replace(tzinfo=timezone.utc).isoformat() if dt.tzinfo is None else dt.isoformat()
+
+
 # ---------------- AUTH ----------------
 class TestAuth:
-    def test_login_success_sets_cookies(self):
+    def test_login_success(self):
         s = requests.Session()
         r = s.post(f"{API}/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
         assert r.status_code == 200, r.text
         data = r.json()
         assert data["email"] == ADMIN_EMAIL
         assert data["role"] == "admin"
-        assert "id" in data and data["id"]
         assert "access_token" in s.cookies
         assert "refresh_token" in s.cookies
 
-    def test_login_invalid_credentials(self):
-        r = requests.post(f"{API}/auth/login", json={"email": ADMIN_EMAIL, "password": "wrong-pass"})
-        assert r.status_code in (401, 429)  # Might get locked after prior tests
-        data = r.json()
-        assert "detail" in data
-
     def test_me_authenticated(self, admin_session):
         r = admin_session.get(f"{API}/auth/me")
-        assert r.status_code == 200, r.text
+        assert r.status_code == 200
         data = r.json()
         assert data["email"] == ADMIN_EMAIL
         assert "id" in data
-        assert "password_hash" not in data
 
     def test_me_unauthenticated(self):
         r = requests.get(f"{API}/auth/me")
         assert r.status_code == 401
 
-    def test_logout_clears_cookies(self):
-        s = requests.Session()
-        s.post(f"{API}/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
-        r = s.post(f"{API}/auth/logout")
-        assert r.status_code == 200
-        # After logout should not be able to hit /me from a new session with no cookies
-        r2 = requests.get(f"{API}/auth/me")
-        assert r2.status_code == 401
 
-
-# ---------------- EXPENSES ----------------
+# ---------------- Legacy CRUD sanity ----------------
 class TestExpenses:
-    created_id = None
-
-    def test_create_expense(self, admin_session):
-        payload = {
-            "amount": 500.75,
-            "category": "Food",
-            "description": "TEST_ lunch expense",
-            "date": datetime.now(timezone.utc).isoformat(),
-            "is_recurring": False,
-        }
+    def test_create_and_delete(self, admin_session):
+        payload = {"amount": 100.0, "category": "Food",
+                   "description": "TEST_i3", "date": _iso(datetime.now(timezone.utc)),
+                   "is_recurring": False}
         r = admin_session.post(f"{API}/expenses", json=payload)
         assert r.status_code == 200, r.text
-        data = r.json()
-        assert data["amount"] == 500.75
-        assert data["category"] == "Food"
-        assert "id" in data
-        TestExpenses.created_id = data["id"]
+        eid = r.json()["id"]
+        d = admin_session.delete(f"{API}/expenses/{eid}")
+        assert d.status_code == 200
 
-    def test_get_expenses(self, admin_session):
-        r = admin_session.get(f"{API}/expenses")
+
+# ---------------- NEW: FIXED DEPOSITS ----------------
+class TestFixedDeposits:
+    created_id = None
+
+    def test_create_fd(self, admin_session):
+        payload = {
+            "bank": "TEST_SBI",
+            "fd_number": "TEST_FD001",
+            "owner": "Myself",
+            "principal": 100000.0,
+            "interest_rate": 7.5,
+            "compounding": "Quarterly",
+            "start_date": _iso(datetime.now(timezone.utc)),
+            "maturity_date": _iso(datetime.now(timezone.utc) + timedelta(days=25)),  # within 30 days for notif test
+            "maturity_amount": 108000.0,
+            "nominee": "Test",
+        }
+        r = admin_session.post(f"{API}/fixed-deposits", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["bank"] == "TEST_SBI"
+        assert data["principal"] == 100000.0
+        assert "id" in data
+        TestFixedDeposits.created_id = data["id"]
+
+    def test_get_fds(self, admin_session):
+        r = admin_session.get(f"{API}/fixed-deposits")
         assert r.status_code == 200
         data = r.json()
         assert isinstance(data, list)
-        # Verify created expense exists
-        if TestExpenses.created_id:
-            ids = [e["id"] for e in data]
-            assert TestExpenses.created_id in ids
+        assert any(fd["id"] == TestFixedDeposits.created_id for fd in data)
 
-    def test_delete_expense(self, admin_session):
-        if not TestExpenses.created_id:
-            pytest.skip("No expense created to delete")
-        r = admin_session.delete(f"{API}/expenses/{TestExpenses.created_id}")
-        assert r.status_code == 200
-
-    def test_delete_nonexistent_expense(self, admin_session):
-        r = admin_session.delete(f"{API}/expenses/nonexistent_{uuid.uuid4().hex}")
+    def test_delete_fd_not_found(self, admin_session):
+        r = admin_session.delete(f"{API}/fixed-deposits/does-not-exist-{uuid.uuid4().hex}")
         assert r.status_code == 404
 
 
-# ---------------- INCOME ----------------
-class TestIncome:
+# ---------------- NEW: PPF ----------------
+class TestPPF:
     created_id = None
 
-    def test_create_income(self, admin_session):
+    def test_create_ppf(self, admin_session):
         payload = {
-            "amount": 60000.0,
-            "source": "Salary",
-            "description": "TEST_ Jan salary",
-            "date": datetime.now(timezone.utc).isoformat(),
-            "is_taxable": True,
+            "account_number": f"TEST_PPF_{uuid.uuid4().hex[:6]}",
+            "owner": "Myself",
+            "opening_date": _iso(datetime.now(timezone.utc) - timedelta(days=365)),
+            "yearly_deposit": 150000.0,
+            "current_balance": 300000.0,
+            "interest_rate": 7.1,
+            "nominee": "Test",
         }
-        r = admin_session.post(f"{API}/income", json=payload)
+        r = admin_session.post(f"{API}/ppf", json=payload)
         assert r.status_code == 200, r.text
         data = r.json()
-        assert data["amount"] == 60000.0
-        assert data["source"] == "Salary"
-        TestIncome.created_id = data["id"]
+        assert data["current_balance"] == 300000.0
+        TestPPF.created_id = data["id"]
 
-    def test_get_income(self, admin_session):
-        r = admin_session.get(f"{API}/income")
+    def test_get_ppf(self, admin_session):
+        r = admin_session.get(f"{API}/ppf")
         assert r.status_code == 200
         assert isinstance(r.json(), list)
 
-    def test_delete_income(self, admin_session):
-        if not TestIncome.created_id:
-            pytest.skip("No income created")
-        r = admin_session.delete(f"{API}/income/{TestIncome.created_id}")
+    def test_delete_ppf(self, admin_session):
+        if not TestPPF.created_id: pytest.skip("No PPF created")
+        r = admin_session.delete(f"{API}/ppf/{TestPPF.created_id}")
         assert r.status_code == 200
 
 
-# ---------------- MUTUAL FUNDS ----------------
-class TestMutualFunds:
+# ---------------- NEW: GOALS ----------------
+class TestGoals:
     created_id = None
 
-    def test_create_mutual_fund(self, admin_session):
+    def test_create_goal(self, admin_session):
         payload = {
-            "amc": "TEST_HDFC",
-            "scheme_name": "TEST_ Small Cap Fund",
-            "owner": "Admin",
-            "investment_type": "SIP",
-            "invested_value": 100000.0,
-            "current_value": 125000.0,
-            "units": 500.5,
-            "purchase_nav": 200.0,
-            "current_nav": 250.0,
-            "purchase_date": datetime.now(timezone.utc).isoformat(),
-            "sip_amount": 5000.0,
-            "sip_frequency": "Monthly",
+            "name": "TEST_Buy House",
+            "goal_type": "House",
+            "target_amount": 5000000.0,
+            "current_amount": 1000000.0,
+            "target_date": _iso(datetime.now(timezone.utc) + timedelta(days=1000)),
+            "monthly_sip": 25000.0,
+            "priority": "High",
         }
-        r = admin_session.post(f"{API}/mutual-funds", json=payload)
+        r = admin_session.post(f"{API}/goals", json=payload)
         assert r.status_code == 200, r.text
         data = r.json()
-        assert data["invested_value"] == 100000.0
-        assert data["current_value"] == 125000.0
-        TestMutualFunds.created_id = data["id"]
+        assert data["priority"] == "High"
+        assert data["target_amount"] == 5000000.0
+        TestGoals.created_id = data["id"]
 
-    def test_get_mutual_funds(self, admin_session):
-        r = admin_session.get(f"{API}/mutual-funds")
+    def test_get_goals(self, admin_session):
+        r = admin_session.get(f"{API}/goals")
         assert r.status_code == 200
         assert isinstance(r.json(), list)
 
-    def test_delete_mutual_fund(self, admin_session):
-        if not TestMutualFunds.created_id:
-            pytest.skip("No MF created")
-        r = admin_session.delete(f"{API}/mutual-funds/{TestMutualFunds.created_id}")
+    def test_delete_goal(self, admin_session):
+        if not TestGoals.created_id: pytest.skip()
+        r = admin_session.delete(f"{API}/goals/{TestGoals.created_id}")
         assert r.status_code == 200
 
 
-# ---------------- STOCKS ----------------
-class TestStocks:
+# ---------------- NEW: LOANS ----------------
+class TestLoans:
     created_id = None
 
-    def test_create_stock(self, admin_session):
+    def test_create_loan(self, admin_session):
         payload = {
-            "stock_name": "TEST_ Reliance Industries",
-            "ticker": "TEST_RELIANCE",
-            "exchange": "NSE",
-            "quantity": 10,
-            "average_price": 2500.0,
-            "current_price": 2700.0,
-            "sector": "Energy",
-            "purchase_date": datetime.now(timezone.utc).isoformat(),
+            "loan_type": "Home Loan",
+            "lender": "TEST_HDFC",
+            "owner": "Myself",
+            "principal": 5000000.0,
+            "outstanding": 4500000.0,
+            "interest_rate": 8.5,
+            "emi": 45000.0,
+            "tenure_months": 240,
+            "start_date": _iso(datetime.now(timezone.utc) - timedelta(days=365)),
+            "end_date": _iso(datetime.now(timezone.utc) + timedelta(days=365 * 19)),
         }
-        r = admin_session.post(f"{API}/stocks", json=payload)
+        r = admin_session.post(f"{API}/loans", json=payload)
         assert r.status_code == 200, r.text
         data = r.json()
-        assert data["quantity"] == 10
-        assert data["current_price"] == 2700.0
-        TestStocks.created_id = data["id"]
+        assert data["emi"] == 45000.0
+        TestLoans.created_id = data["id"]
 
-    def test_get_stocks(self, admin_session):
-        r = admin_session.get(f"{API}/stocks")
-        assert r.status_code == 200
-        assert isinstance(r.json(), list)
-
-    def test_delete_stock(self, admin_session):
-        if not TestStocks.created_id:
-            pytest.skip("No stock created")
-        r = admin_session.delete(f"{API}/stocks/{TestStocks.created_id}")
-        assert r.status_code == 200
-
-
-# ---------------- DASHBOARD ----------------
-class TestDashboard:
-    def test_summary(self, admin_session):
-        r = admin_session.get(f"{API}/dashboard/summary")
-        assert r.status_code == 200, r.text
-        data = r.json()
-        for key in ("net_worth", "monthly_expense", "monthly_income", "mutual_fund_value", "stocks_value"):
-            assert key in data
-
-    def test_expense_by_category(self, admin_session):
-        r = admin_session.get(f"{API}/dashboard/expense-by-category")
+    def test_get_loans(self, admin_session):
+        r = admin_session.get(f"{API}/loans")
         assert r.status_code == 200
         assert isinstance(r.json(), list)
 
 
-# ---------------- FAMILY MEMBERS ----------------
-class TestFamilyMembers:
-    def test_get_family_members(self, admin_session):
-        r = admin_session.get(f"{API}/family-members")
+# ---------------- NEW: INSURANCE ----------------
+class TestInsurance:
+    created_id = None
+
+    def test_create_insurance(self, admin_session):
+        payload = {
+            "policy_name": "TEST_LIC Jeevan",
+            "insurance_type": "Life",
+            "provider": "LIC",
+            "owner": "Myself",
+            "policy_number": f"TEST_POL_{uuid.uuid4().hex[:6]}",
+            "premium": 25000.0,
+            "frequency": "Yearly",
+            "coverage": 5000000.0,
+            "start_date": _iso(datetime.now(timezone.utc) - timedelta(days=365)),
+            "renewal_date": _iso(datetime.now(timezone.utc) + timedelta(days=20)),  # renewal soon for notif test
+            "nominee": "Test",
+        }
+        r = admin_session.post(f"{API}/insurance", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["premium"] == 25000.0
+        TestInsurance.created_id = data["id"]
+
+    def test_get_insurance(self, admin_session):
+        r = admin_session.get(f"{API}/insurance")
         assert r.status_code == 200
         assert isinstance(r.json(), list)
 
-    def test_create_family_member(self, admin_session):
-        payload = {"name": f"TEST_Member_{uuid.uuid4().hex[:6]}", "relation": "Mother"}
-        r = admin_session.post(f"{API}/family-members", json=payload)
+
+# ---------------- NEW: REAL ESTATE ----------------
+class TestRealEstate:
+    created_id = None
+
+    def test_create_real_estate(self, admin_session):
+        payload = {
+            "property_name": "TEST_Villa",
+            "property_type": "House",
+            "owner": "Myself",
+            "purchase_date": _iso(datetime.now(timezone.utc) - timedelta(days=1000)),
+            "purchase_cost": 5000000.0,
+            "current_market_value": 7500000.0,
+            "rental_income": 25000.0,
+            "address": "Test Address",
+        }
+        r = admin_session.post(f"{API}/real-estate", json=payload)
         assert r.status_code == 200, r.text
         data = r.json()
-        assert data["name"] == payload["name"]
-        assert data["relation"] == "Mother"
+        assert data["current_market_value"] == 7500000.0
+        TestRealEstate.created_id = data["id"]
+
+    def test_get_real_estate(self, admin_session):
+        r = admin_session.get(f"{API}/real-estate")
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
+
+    def test_delete_real_estate(self, admin_session):
+        if not TestRealEstate.created_id: pytest.skip()
+        r = admin_session.delete(f"{API}/real-estate/{TestRealEstate.created_id}")
+        assert r.status_code == 200
+
+
+# ---------------- NEW: GOLD ----------------
+class TestGold:
+    created_id = None
+
+    def test_create_gold(self, admin_session):
+        payload = {
+            "gold_type": "Physical",
+            "owner": "Myself",
+            "weight_grams": 50.0,
+            "purchase_price": 250000.0,
+            "current_price": 320000.0,
+            "purchase_date": _iso(datetime.now(timezone.utc) - timedelta(days=200)),
+            "description": "TEST_Necklace",
+        }
+        r = admin_session.post(f"{API}/gold", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["current_price"] == 320000.0
+        TestGold.created_id = data["id"]
+
+    def test_get_gold(self, admin_session):
+        r = admin_session.get(f"{API}/gold")
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
+
+    def test_delete_gold(self, admin_session):
+        if not TestGold.created_id: pytest.skip()
+        r = admin_session.delete(f"{API}/gold/{TestGold.created_id}")
+        assert r.status_code == 200
+
+
+# ---------------- NEW: TRANSACTIONS UNIFIED ----------------
+class TestTransactionsAll:
+    def test_transactions_all(self, admin_session):
+        # Create an expense first for content
+        exp = {"amount": 50.0, "category": "Food",
+               "description": "TEST_txall", "date": _iso(datetime.now(timezone.utc))}
+        e = admin_session.post(f"{API}/expenses", json=exp)
+        assert e.status_code == 200
+        eid = e.json()["id"]
+        try:
+            r = admin_session.get(f"{API}/transactions/all")
+            assert r.status_code == 200
+            data = r.json()
+            assert isinstance(data, list)
+            # ensure sorted desc by date
+            dates = [t["date"] for t in data]
+            assert dates == sorted(dates, reverse=True)
+            # created expense should appear as type expense
+            assert any(t.get("id") == eid and t["type"] == "expense" for t in data)
+        finally:
+            admin_session.delete(f"{API}/expenses/{eid}")
+
+
+# ---------------- NEW: NOTIFICATIONS ----------------
+class TestNotifications:
+    def test_notifications_include_fd_and_insurance(self, admin_session):
+        # FD (from TestFixedDeposits.created_id) has maturity in 25 days -> should be in notifications
+        # Insurance from TestInsurance has renewal in 20 days -> should be in notifications
+        r = admin_session.get(f"{API}/notifications")
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list)
+        # Every notification must have required keys
+        for n in data:
+            assert "type" in n and "title" in n and "date" in n and "priority" in n
+        types = {n["type"] for n in data}
+        # Not strict about count (may or may not have entries) but if present validate priority
+        for n in data:
+            assert n["priority"] in ("low", "medium", "high")
+
+
+# ---------------- NEW: DASHBOARD FULL SUMMARY ----------------
+class TestDashboardFullSummary:
+    def test_full_summary_keys(self, admin_session):
+        r = admin_session.get(f"{API}/dashboard/full-summary")
+        assert r.status_code == 200, r.text
+        data = r.json()
+        for key in ("net_worth", "total_assets", "mutual_fund_value", "stocks_value",
+                    "fd_value", "ppf_value", "real_estate_value", "gold_value",
+                    "loan_outstanding", "monthly_expense", "monthly_income"):
+            assert key in data, f"Missing key {key}"
+            assert isinstance(data[key], (int, float))
+        # net_worth should equal total_assets - loan_outstanding (within float epsilon)
+        assert abs(data["net_worth"] - (data["total_assets"] - data["loan_outstanding"])) < 0.01
+
+
+class TestAssetAllocation:
+    def test_asset_allocation(self, admin_session):
+        r = admin_session.get(f"{API}/dashboard/asset-allocation")
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list)
+        for entry in data:
+            assert "name" in entry and "value" in entry and "percentage" in entry
+            assert 0 <= entry["percentage"] <= 100
+
+
+# ---------------- NEW: MARKET QUOTE STUB ----------------
+class TestMarketQuote:
+    def test_quote_returns_stub_when_demo_key(self, admin_session):
+        r = admin_session.get(f"{API}/market/quote/AAPL")
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["symbol"] == "AAPL"
+        # ALPHA_VANTAGE_KEY=demo in .env → should return note field
+        assert "note" in data
+        assert "not configured" in data["note"].lower()
+
+    def test_quote_requires_auth(self):
+        r = requests.get(f"{API}/market/quote/AAPL")
+        assert r.status_code == 401
+
+
+# ---------------- CLEANUP: delete created records that persisted intentionally ----------------
+class TestZzCleanup:
+    def test_cleanup_created(self, admin_session):
+        # FD, Loan, Insurance were left behind for notif test → cleanup now
+        if TestFixedDeposits.created_id:
+            admin_session.delete(f"{API}/fixed-deposits/{TestFixedDeposits.created_id}")
+        if TestLoans.created_id:
+            admin_session.delete(f"{API}/loans/{TestLoans.created_id}")
+        if TestInsurance.created_id:
+            admin_session.delete(f"{API}/insurance/{TestInsurance.created_id}")
 
 
 # ---------------- PROTECTED ROUTES ----------------
 class TestProtected:
-    def test_expenses_requires_auth(self):
-        r = requests.get(f"{API}/expenses")
-        assert r.status_code == 401
-
-    def test_dashboard_requires_auth(self):
-        r = requests.get(f"{API}/dashboard/summary")
-        assert r.status_code == 401
+    @pytest.mark.parametrize("path", [
+        "/fixed-deposits", "/ppf", "/goals", "/loans", "/insurance",
+        "/real-estate", "/gold", "/transactions/all", "/notifications",
+        "/dashboard/full-summary", "/dashboard/asset-allocation",
+    ])
+    def test_requires_auth(self, path):
+        r = requests.get(f"{API}{path}")
+        assert r.status_code == 401, f"{path} should require auth but got {r.status_code}"

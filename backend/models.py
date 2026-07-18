@@ -87,4 +87,58 @@ class PPFCreate(BaseModel):
     opening_date: datetime
     yearly_deposit: float
     current_balance: float
+    interest_rate: float = 7.1
     nominee: Optional[str] = None
+
+class GoalCreate(BaseModel):
+    name: str
+    goal_type: Literal["Retirement", "House", "Car", "Emergency Fund", "Vacation", "Education", "Marriage", "Other"]
+    target_amount: float
+    current_amount: float = 0
+    target_date: datetime
+    monthly_sip: Optional[float] = None
+    priority: Literal["High", "Medium", "Low"] = "Medium"
+
+class LoanCreate(BaseModel):
+    loan_type: Literal["Home Loan", "Car Loan", "Personal Loan", "Education Loan", "Other"]
+    lender: str
+    owner: str
+    principal: float
+    outstanding: float
+    interest_rate: float
+    emi: float
+    tenure_months: int
+    start_date: datetime
+    end_date: datetime
+
+class InsuranceCreate(BaseModel):
+    policy_name: str
+    insurance_type: Literal["Life", "Health", "Vehicle", "Property", "Travel"]
+    provider: str
+    owner: str
+    policy_number: str
+    premium: float
+    frequency: Literal["Monthly", "Quarterly", "Half Yearly", "Yearly"] = "Yearly"
+    coverage: float
+    start_date: datetime
+    renewal_date: datetime
+    nominee: Optional[str] = None
+
+class RealEstateCreate(BaseModel):
+    property_name: str
+    property_type: Literal["Apartment", "House", "Land", "Commercial", "Other"]
+    owner: str
+    purchase_date: datetime
+    purchase_cost: float
+    current_market_value: float
+    rental_income: Optional[float] = 0
+    address: Optional[str] = None
+
+class GoldCreate(BaseModel):
+    gold_type: Literal["Physical", "Gold ETF", "SGB", "Jewellery", "Digital Gold"]
+    owner: str
+    weight_grams: Optional[float] = None
+    purchase_price: float
+    current_price: float
+    purchase_date: datetime
+    description: Optional[str] = None

@@ -56,7 +56,7 @@ const Dashboard = () => {
   const fetchDashboardData = async () => {
     try {
       const [summaryRes, expenseRes] = await Promise.all([
-        axiosInstance.get('/dashboard/summary'),
+        axiosInstance.get('/dashboard/full-summary'),
         axiosInstance.get('/dashboard/expense-by-category'),
       ]);
       setSummary(summaryRes.data);

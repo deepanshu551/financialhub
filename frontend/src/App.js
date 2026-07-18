@@ -12,16 +12,43 @@ import Expenses from '@/pages/Expenses';
 import Income from '@/pages/Income';
 import MutualFunds from '@/pages/MutualFunds';
 import Stocks from '@/pages/Stocks';
+import FixedDeposits from '@/pages/FixedDeposits';
+import PPF from '@/pages/PPF';
+import Goals from '@/pages/Goals';
+import Transactions from '@/pages/Transactions';
+import Loans from '@/pages/Loans';
+import Insurance from '@/pages/Insurance';
+import RealEstate from '@/pages/RealEstate';
+import Gold from '@/pages/Gold';
+import Reports from '@/pages/Reports';
+import Analytics from '@/pages/Analytics';
+import Notifications from '@/pages/Notifications';
+import Calculators from '@/pages/Calculators';
 import '@/App.css';
 
 const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
+  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
 });
+
+const routes = [
+  { path: '/dashboard', Component: Dashboard },
+  { path: '/expenses', Component: Expenses },
+  { path: '/income', Component: Income },
+  { path: '/mutual-funds', Component: MutualFunds },
+  { path: '/stocks', Component: Stocks },
+  { path: '/fd', Component: FixedDeposits },
+  { path: '/ppf', Component: PPF },
+  { path: '/goals', Component: Goals },
+  { path: '/transactions', Component: Transactions },
+  { path: '/loans', Component: Loans },
+  { path: '/insurance', Component: Insurance },
+  { path: '/real-estate', Component: RealEstate },
+  { path: '/gold', Component: Gold },
+  { path: '/reports', Component: Reports },
+  { path: '/analytics', Component: Analytics },
+  { path: '/notifications', Component: Notifications },
+  { path: '/calculators', Component: Calculators },
+];
 
 function App() {
   return (
@@ -32,96 +59,13 @@ function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/expenses"
-                element={
-                  <ProtectedRoute>
-                    <Expenses />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/income"
-                element={
-                  <ProtectedRoute>
-                    <Income />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/mutual-funds"
-                element={
-                  <ProtectedRoute>
-                    <MutualFunds />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/stocks"
-                element={
-                  <ProtectedRoute>
-                    <Stocks />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/fd"
-                element={
-                  <ProtectedRoute>
-                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
-                      <p>Fixed Deposits - Coming Soon</p>
-                    </div>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/goals"
-                element={
-                  <ProtectedRoute>
-                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
-                      <p>Goals - Coming Soon</p>
-                    </div>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/insurance"
-                element={
-                  <ProtectedRoute>
-                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
-                      <p>Insurance - Coming Soon</p>
-                    </div>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/transactions"
-                element={
-                  <ProtectedRoute>
-                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
-                      <p>Transactions - Coming Soon</p>
-                    </div>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/notifications"
-                element={
-                  <ProtectedRoute>
-                    <div className="min-h-screen bg-[#060908] flex items-center justify-center text-white">
-                      <p>Notifications - Coming Soon</p>
-                    </div>
-                  </ProtectedRoute>
-                }
-              />
+              {routes.map(({ path, Component }) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={<ProtectedRoute><Component /></ProtectedRoute>}
+                />
+              ))}
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </BrowserRouter>
