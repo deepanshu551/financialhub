@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   ChartLineUp, Wallet, TrendUp, TrendDown, ChartPieSlice, CurrencyCircleDollar,
   Bank, Vault, Target, Shield, Buildings, Coins, List, X, Bell, FilePdf,
-  ChartBar, Calculator, Receipt,
+  ChartBar, Calculator, Receipt, PiggyBank,
 } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +32,7 @@ const Sidebar = () => {
       items: [
         { name: 'Mutual Funds', path: '/mutual-funds', icon: ChartPieSlice },
         { name: 'Stocks', path: '/stocks', icon: CurrencyCircleDollar },
-        { name: 'Fixed Deposits', path: '/fd', icon: Bank },
+        { name: 'Fixed Deposits', path: '/fd', icon: PiggyBank },
         { name: 'PPF', path: '/ppf', icon: Vault },
         { name: 'Gold', path: '/gold', icon: Coins },
         { name: 'Real Estate', path: '/real-estate', icon: Buildings },

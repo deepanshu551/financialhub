@@ -16,6 +16,9 @@ import {
   CurrencyCircleDollar,
   ChartPieSlice,
   Bank,
+  Vault,
+  Buildings,
+  Coins,
   Plus,
 } from '@phosphor-icons/react';
 
@@ -156,6 +159,38 @@ const Dashboard = () => {
             icon={CurrencyCircleDollar}
             index={3}
           />
+          <MetricCard
+            title="Fixed Deposits"
+            value={summary?.fd_value || 0}
+            icon={Bank}
+            index={4}
+          />
+          <MetricCard
+            title="PPF"
+            value={summary?.ppf_value || 0}
+            icon={Vault}
+            index={5}
+          />
+          <MetricCard
+            title="Real Estate"
+            value={summary?.real_estate_value || 0}
+            icon={Buildings}
+            index={6}
+          />
+          <MetricCard
+            title="Gold"
+            value={summary?.gold_value || 0}
+            icon={Coins}
+            index={7}
+          />
+          {summary?.loan_outstanding > 0 && (
+            <MetricCard
+              title="Loan Outstanding"
+              value={summary.loan_outstanding}
+              icon={TrendDown}
+              index={8}
+            />
+          )}
         </div>
 
         {/* Charts Grid */}

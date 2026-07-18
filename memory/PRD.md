@@ -4,67 +4,79 @@
 Build a production-ready Personal Finance Management Web Application - a complete Wealth Dashboard for Indian families. Not just an expense tracker but a comprehensive financial hub covering all wealth aspects (Dashboard, Expenses, Income, Mutual Funds, Stocks, FDs, PPF, Gold, Real Estate, Loans, Insurance, Goals, Reports, Analytics, Family Members).
 
 ## Architecture
-- **Frontend**: React 19, TailwindCSS, Shadcn UI, React Router, TanStack Query, Framer Motion, Recharts, @phosphor-icons/react
-- **Backend**: FastAPI, MongoDB (motor), JWT Authentication with httpOnly cookies
-- **Design**: Dark theme with emerald-tinted black (#060908), Amber accent (#FBBF24), Outfit font for headings, Inter for body, glassmorphism effects
+- **Frontend**: React 19, TailwindCSS, Shadcn UI, React Router, TanStack Query, Framer Motion, Recharts, @phosphor-icons/react, jsPDF
+- **Backend**: FastAPI, MongoDB (motor), JWT Authentication with httpOnly cookies, Alpha Vantage integration (stub)
+- **Design**: Dark theme with emerald-tinted black (#060908), Amber accent (#FBBF24), Outfit font for headings, Inter for body, glassmorphism
 
 ## User Personas
-- **Primary User**: Indian family head managing wealth for entire family (self, spouse, parents, children)
-- **Secondary User**: Individual investor tracking personal finances
+- Indian family head managing wealth for entire family
+- Individual investor tracking personal finances
 
-## Core Requirements (Static)
-- Multi-module financial tracking (expenses, income, investments, loans, insurance)
-- Family member portfolio management
-- JWT-based secure authentication
-- Real-time portfolio calculations (gain/loss, XIRR)
-- Dashboard with net worth aggregation and asset allocation
-- Beautiful, premium UI similar to CRED/Zerodha/INDmoney
+## What's Been Implemented
 
-## What's Been Implemented (Feb 2026)
+### Iteration 1 (Feb 2026) - MVP Core
+- JWT Authentication (login/register/logout, brute-force protection, admin seeding)
+- Dashboard with Net Worth hero, metric cards, charts, quick actions
+- 5 Core Modules: Expenses, Income, Mutual Funds, Stocks (with routing stubs)
 
-### Phase 1: MVP Core Modules ✅
-- **Authentication**: JWT-based login/register/logout with httpOnly cookies, brute force protection, admin seeding
-- **Dashboard**: Net Worth hero card, 4 metric cards (Income/Expense/MF/Stocks), Net Worth History area chart, Asset Allocation pie chart, Monthly Expenses bar chart, Recent Transactions, Quick Actions
-- **Expense Tracker**: Add/delete/list expenses with 11 categories (Food, Travel, Shopping, Bills, Fuel, Insurance, Medical, Entertainment, Household, Education, Miscellaneous)
-- **Income Tracker**: Add/delete/list income with 7 sources (Salary, Rent, Interest, Dividend, Freelance, Business, Other)
-- **Mutual Funds Portfolio**: Add funds with AMC, Scheme, SIP/Lumpsum, Owner, Goal tracking, NAV, Units, Gain calculation
-- **Stock Portfolio**: Add stocks with Ticker, Exchange (NSE/BSE), Quantity, Avg Price, Current Price, Sector
-- **Family Member Switcher**: Dropdown in header for context switching
-- **Sidebar Navigation**: 10 module links with active state highlighting
-- **Design**: Dark theme, glassmorphism, framer-motion animations, phosphor icons
+### Iteration 2 (Feb 2026) - Bug Fix
+- Fixed KeyError 'id' in all authenticated routes by normalizing user dict
 
-## Prioritized Backlog
+### Iteration 3 (Feb 2026) - Full Expansion (Current)
+**P0 Modules Added:**
+- Fixed Deposits (with auto-maturity calculator)
+- PPF Accounts (yearly deposits, current balance, interest rate)
+- Financial Goals (target, progress, priority, monthly SIP requirement)
+- Unified Transaction History (with search and type filter)
 
-### P0 (Next Iteration)
-- Fixed Deposit Tracker (interest calculator, maturity reminder)
-- PPF Tracker (yearly deposits, interest, maturity)
-- Goals module (Retirement, House, Car with progress tracking)
-- Transaction History unified ledger
+**P1 Modules Added:**
+- Loans (Home/Car/Personal with EMI and progress tracking)
+- Insurance (Life/Health/Vehicle/Property with renewal alerts)
+- Real Estate (Property portfolio with rental income tracking)
+- Gold (Physical/ETF/SGB/Jewellery/Digital)
 
-### P1 (Third Iteration)
-- Gold Tracker (Physical/ETF/SGB/Jewellery)
-- Real Estate tracker
-- Loan Tracker (Home/Car/Personal with amortization)
-- Insurance Tracker (Life/Health/Vehicle/Property)
-- Reports module (Monthly/Quarterly/Yearly PDF export)
+**P2 Modules Added:**
+- Reports Page (5 report types, client-side PDF generation via jsPDF/autotable)
+- Analytics Page (Financial Health Score 0-100 with savings/debt/investment ratios)
+- Notifications Page (Upcoming SIPs, FD maturity, Insurance renewals within 30 days)
+- Financial Calculators (6 tabs: SIP, Lumpsum, FD, EMI, PPF, Inflation)
 
-### P2 (Future)
-- Financial Calculators (SIP, Lumpsum, FD, EMI, PPF, Compound Interest, Inflation)
-- AI Insights, Financial Health Score
-- Notifications system
-- Global search
+**Integrations:**
+- Alpha Vantage API stubs at /api/market/quote/{symbol} and /api/market/search (returns note when key='demo')
+
+**Dashboard Enhancement:**
+- Now uses /api/dashboard/full-summary
+- Shows all 9 asset class cards: Income, Expense, MF, Stocks, FD, PPF, Real Estate, Gold, Loan Outstanding
+- Sidebar reorganized into 5 groups: Overview, Income & Expenses, Investments, Liabilities & Protection, Tools
+
+## Backend Endpoints
+- Auth: /api/auth/register, /login, /me, /logout
+- Core: /api/expenses, /income, /mutual-funds, /stocks (GET/POST/DELETE)
+- Assets: /api/fixed-deposits, /ppf, /goals, /loans, /insurance, /real-estate, /gold (GET/POST/DELETE via build_crud_routes helper)
+- Family: /api/family-members
+- Dashboard: /api/dashboard/summary, /full-summary, /expense-by-category, /asset-allocation
+- Unified: /api/transactions/all, /api/notifications
+- Market: /api/market/quote/{symbol}, /api/market/search (Alpha Vantage)
+
+## Backlog
+
+### P2 Remaining
+- Enable real Alpha Vantage integration (user needs to provide API key at /api/market)
+- Financial calculators: Retirement, Emergency Fund, Compound Interest, Net Worth Forecast
 - CSV/Excel import/export
-- Real integrations (Yahoo Finance, Alpha Vantage, MF Central)
-- Google Sheets sync
-- Email reports
+- Bulk upload, document upload
 
-## Next Tasks List
-1. Complete Fixed Deposit and PPF modules
-2. Build unified Transaction History with filters
-3. Implement Goals module with progress tracking
-4. Add Reports with PDF export functionality
-5. Integrate real financial data APIs (Yahoo Finance for stocks)
+### Future
+- MF Central integration (requires PAN-based auth)
+- Google Sheets sync
+- Push notifications
+- AI insights and recommendations
+- Watchlist / favorites
+- Dark/Light mode toggle (currently dark only)
 
 ## Test Credentials
 - Admin: admin@wealthdashboard.com / admin123
 - Test User: user@test.com / user123
+
+## Test Results
+- Iteration 3: Backend 41/41 tests (100%), Frontend 17/17 routes (100%)
