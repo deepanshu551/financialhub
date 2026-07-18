@@ -1,0 +1,151 @@
+{
+  "theme_strategy": "Dark Mode Default. Indian high-end finance (like CRED, Zerodha) demands authority, contrast, and premium moody aesthetics. We are using Archetype 5 (Luxury) mixed with Archetype 4 (Swiss/Data Clarity).",
+  "typography": {
+    "fonts": {
+      "headings": "Outfit",
+      "body": "Satoshi (fallback to Inter)"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl tracking-tight font-light",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-medium",
+      "h3": "text-xl sm:text-2xl font-medium",
+      "h4": "text-lg sm:text-xl font-medium",
+      "body": "text-sm sm:text-base leading-relaxed",
+      "labels": "text-xs uppercase tracking-[0.2em] font-bold"
+    },
+    "rules": [
+      "NEVER use generic fonts for Headings. Use Outfit.",
+      "Apply tight letter spacing (tracking-tight) to all headings above 32px.",
+      "Numbers in data tables must use tabular-nums utility."
+    ]
+  },
+  "colors": {
+    "background": {
+      "base": "#060908",
+      "surface": "#0C1310",
+      "surface_glass": "rgba(12, 19, 16, 0.6)"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#9CA3AF",
+      "muted": "#6B7280"
+    },
+    "accents": {
+      "brand_primary": "#FBBF24",
+      "gain_positive": "#10B981",
+      "loss_negative": "#F43F5E",
+      "info": "#3B82F6",
+      "warning": "#F59E0B"
+    },
+    "rules": [
+      "The 'Tinted Grey' Rule: Never use pure #000000. Our base is tinted with a deep, dark emerald/obsidian (#060908).",
+      "Color with Shape: Always use green up-arrows and red down-arrows for gains/losses, not just colored text.",
+      "Grayscale Baseline: Keep most of the dashboard neutral; apply color strictly to outliers, gains, and primary actions to reduce visual noise."
+    ]
+  },
+  "visual_enhancers": {
+    "surfaces": [
+      "Crystal Glass (Header/Nav): bg-[#0C1310]/60 backdrop-blur-2xl border-b border-white/10 shadow-sm. Use backdrop-saturate-150.",
+      "Neumorphism/Tactile (Dashboard Cards): Flat solid #0C1310 background. 1px border-white/5. Subtle shadow on hover.",
+      "The Tracing Beam: Apply a shimmering animated border via Framer Motion to the primary 'Net Worth' hero card."
+    ],
+    "textures": [
+      "Use subtle grain/noise overlays over the main hero/net worth section to avoid digital flatness."
+    ]
+  },
+  "grids": {
+    "bento_dashboard": {
+      "base": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4",
+      "gap": "gap-6",
+      "span_logic": {
+        "net_worth_hero": "col-span-full lg:col-span-3 row-span-2",
+        "family_switcher": "col-span-1 row-span-1",
+        "quick_actions": "col-span-1 md:col-span-2 lg:col-span-1",
+        "asset_charts": "col-span-full lg:col-span-2",
+        "recent_transactions": "col-span-full lg:col-span-2 row-span-2"
+      }
+    }
+  },
+  "layouts": {
+    "page_structure": "Sidebar layout (sticky) with a top floating glass header for mobile. Main content area uses generous padding (p-6 lg:p-8).",
+    "mobile": "Bottom navigation or hamburger menu. Horizontal scrolling for family member avatars.",
+    "alignment": "Left-align dense data, labels, and inputs. Center-align empty states and main hero numeric values."
+  },
+  "motion": {
+    "micro_interactions": [
+      "Hover on cards: -translate-y-1, shadow-[0_8px_30px_rgba(251,191,36,0.05)], border-white/20.",
+      "Click/Press: scale-95 transition-transform duration-100 ease-out.",
+      "List Entrances: Staggered fade-up using framer-motion."
+    ],
+    "transitions": "Specific property transitions only (e.g., transition-colors, transition-transform). NO transition-all."
+  },
+  "accessibility": {
+    "contrast": "Ensure APCA minimum contrast. All text over glass/textures must have text-shadow or adequate opacity behind.",
+    "focus": "focus-visible:ring-2 focus-visible:ring-brand_primary focus-visible:outline-none.",
+    "testing": "All interactive and key informational elements MUST include a data-testid attribute (e.g., data-testid='net-worth-value', data-testid='add-expense-btn')."
+  },
+  "media": {
+    "icons": "@phosphor-icons/react (Duotone or Regular weight) for a high-end, detailed financial look.",
+    "charts": "Recharts wrapped in Shadcn. Use Custom Tooltips with glassmorphism backgrounds. Use area charts with gradients for Net Worth."
+  },
+  "3d_libraries": {
+    "recommendation": "Use framer-motion for UI transitions. For the main Net Worth hero section, consider a lightweight particle background using tsParticles, but keep it minimal to maintain data readability."
+  },
+  "image_urls": {
+    "family_avatar_1": {
+      "url": "https://images.pexels.com/photos/36061432/pexels-photo-36061432.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Indian family park portrait - Use for 'Family / Father' profile avatar fallback"
+    },
+    "family_avatar_2": {
+      "url": "https://images.pexels.com/photos/12985803/pexels-photo-12985803.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Mother and child portrait - Use for 'Mother / Wife' profile avatar fallback"
+    },
+    "net_worth_texture": {
+      "url": "https://images.pexels.com/photos/2439928/pexels-photo-2439928.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Abstract emerald acrylic texture - Use as a heavily darkened, low-opacity (10-20%) background image for the main Net Worth Hero card to give it a 'Wealth' luxury feel."
+    },
+    "wealth_illustration": {
+      "url": "https://images.pexels.com/photos/19704271/pexels-photo-19704271.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Gold coins - Use for 'Goals' or 'Gold Tracker' empty states."
+    }
+  },
+  "component_name": [
+    "Shadcn Card (Customized to be flat with 1px border)",
+    "Shadcn Table (For Transaction History, responsive)",
+    "Shadcn Tabs (For Expense vs Income, and Asset classes)",
+    "Shadcn DropdownMenu (For Family Member switcher)",
+    "Shadcn Dialog (For Quick Add Transaction/Goal)",
+    "Sonner (For SIP/EMI notifications)"
+  ],
+  "instructions_to_main_agent": [
+    "Build a production-ready React/Tailwind application strictly following the guidelines above.",
+    "Do NOT use 'transition-all'. Use specific transition utilities.",
+    "Install and use @phosphor-icons/react for all icons.",
+    "Install and use framer-motion for the BENTO grid layout staggered entrances and card hover animations.",
+    "Build the dashboard using a CSS Grid (Bento Layout). The Net Worth card should be the largest (col-span-full md:col-span-8).",
+    "Implement Recharts for the Asset Allocation Pie Chart, Net Worth Line Chart, and Monthly Expenses Bar Chart.",
+    "Use a Dark Theme with an Emerald-tinted black background (#060908).",
+    "Never center-align the main App layout. Use standard document flow with a sticky sidebar.",
+    "For avatars and missing image assets, strictly use the URLs provided in 'image_urls'. Do not use placeholder services.",
+    "Create a Family Switcher in the header that changes the context of the dashboard (Myself, Mother, Father, Wife, Children).",
+    "Add 'data-testid' to every actionable item and key metric."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "You tend to converge toward generic outputs. Avoid 'AI slop' aesthetics. Make it creative and premium.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur) for sticky navs and dialogs.",
+    "DO NOT use completely transparent backgrounds over content. Always use glass or solid.",
+    "DO NOT add '.App { text-align: center; }'.",
+    "Always use modern button styles (pill-shaped or sharp) with hover animations.",
+    "NEVER use AI assistant emoji characters (🤖🧠💡) for icons. Use Phosphor icons.",
+    "Every interaction needs micro-animations (hover states, click states).",
+    "Use 2-3x more spacing than feels comfortable. Use p-6, p-8 inside cards."
+  ],
+  "GENERAL_UI_UX_DESIGN_GUIDELINES": [
+    "Prioritize visual hierarchy: The User's Net Worth should be the most visually dominant element on the dashboard.",
+    "Limit cognitive load: Group assets into logical categories (Liquid, Equities, Hard Assets, Liabilities).",
+    "Accessibility first: Ensure color contrast ratios meet APCA standards, especially for positive/negative financial indicators.",
+    "Action-oriented: 'Add Transaction' or 'Invest Now' should be distinct, high-contrast primary buttons.",
+    "Error prevention: Destructive actions (deleting an asset) must require confirmation via Dialog."
+  ]
+}
