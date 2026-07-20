@@ -26,6 +26,10 @@ const Stocks = () => {
     sector: '',
     broker: '',
     purchase_date: new Date().toISOString().split('T')[0],
+    investment_type: 'Lumpsum',
+    sip_amount: '',
+    sip_frequency: 'Monthly',
+    next_sip_date: '',
   });
 
   useEffect(() => {
@@ -136,6 +140,18 @@ const Stocks = () => {
                     </Select>
                   </div>
                   <div>
+                    <Label className="text-[#9CA3AF]">Investment Type</Label>
+                    <Select value={formData.investment_type} onValueChange={(value) => setFormData({ ...formData, investment_type: value })}>
+                      <SelectTrigger data-testid="stock-investment-type-select" className="bg-[#060908] border-white/5 text-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-[#0C1310] border-white/10 text-white">
+                        <SelectItem value="Lumpsum">Lumpsum</SelectItem>
+                        <SelectItem value="SIP">SIP</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
                     <Label className="text-[#9CA3AF]">Quantity</Label>
                     <Input
                       type="number"
@@ -186,6 +202,44 @@ const Stocks = () => {
                       className="bg-[#060908] border-white/5 text-white"
                     />
                   </div>
+                  {formData.investment_type === 'SIP' && (
+                    <>
+                      <div>
+                        <Label className="text-[#9CA3AF]">SIP Amount (₹)</Label>
+                        <Input
+                          type="number"
+                          value={formData.sip_amount}
+                          onChange={(e) => setFormData({ ...formData, sip_amount: e.target.value })}
+                          data-testid="stock-sip-amount-input"
+                          placeholder="5000"
+                          className="bg-[#060908] border-white/5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-[#9CA3AF]">SIP Frequency</Label>
+                        <Select value={formData.sip_frequency} onValueChange={(v) => setFormData({ ...formData, sip_frequency: v })}>
+                          <SelectTrigger data-testid="stock-sip-frequency-select" className="bg-[#060908] border-white/5 text-white">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="bg-[#0C1310] border-white/10 text-white">
+                            {['Monthly', 'Quarterly', 'Yearly'].map((f) => (
+                              <SelectItem key={f} value={f}>{f}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-2">
+                        <Label className="text-[#9CA3AF]">Next SIP Date</Label>
+                        <Input
+                          type="date"
+                          value={formData.next_sip_date}
+                          onChange={(e) => setFormData({ ...formData, next_sip_date: e.target.value })}
+                          data-testid="stock-next-sip-date-input"
+                          className="bg-[#060908] border-white/5 text-white"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
                 <Button type="submit" className="w-full bg-[#FBBF24] hover:bg-[#F59E0B] text-[#060908]">
                   Add Stock
@@ -247,9 +301,14 @@ const Stocks = () => {
                           <CurrencyCircleDollar size={20} weight="duotone" className="text-[#10B981]" />
                         </div>
                         <div className="flex-1">
-                          <p className="text-white font-medium">{stock.stock_name}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-white font-medium">{stock.stock_name}</p>
+                            {stock.investment_type === 'SIP' && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider bg-[#FBBF24]/10 text-[#FBBF24] border border-[#FBBF24]/20 font-bold">SIP</span>
+                            )}
+                          </div>
                           <p className="text-[#9CA3AF] text-sm">{stock.ticker} • {stock.exchange}</p>
-                          <div className="flex items-center gap-4 mt-2 text-xs text-[#6B7280]">
+                          <div className="flex items-center gap-4 mt-2 text-xs text-[#6B7280] flex-wrap">
                             <span>Qty: {stock.quantity}</span>
                             <span>•</span>
                             <span>Avg: ₹{stock.average_price}</span>
@@ -262,6 +321,17 @@ const Stocks = () => {
                               </>
                             )}
                           </div>
+                          {stock.investment_type === 'SIP' && stock.sip_amount && (
+                            <div className="flex items-center gap-3 mt-2 text-xs">
+                              <span className="text-[#FBBF24]">₹{stock.sip_amount} / {stock.sip_frequency}</span>
+                              {stock.next_sip_date && (
+                                <>
+                                  <span className="text-[#6B7280]">•</span>
+                                  <span className="text-[#9CA3AF]">Next: {new Date(stock.next_sip_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                                </>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">
@@ -271,6 +341,21 @@ const Stocks = () => {
                           <TrendUp size={14} weight="bold" />
                           <span className="text-sm tabular-nums">{formatCurrency(Math.abs(gain))} ({gainPct}%)</span>
                         </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })
+            )}
+          </div>
+        </Card>
+      </div>
+    </Layout>
+  );
+};
+
+export default Stocks;
+         </div>
                       </div>
                     </div>
                   </motion.div>

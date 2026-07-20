@@ -68,6 +68,10 @@ class StockCreate(BaseModel):
     industry: Optional[str] = None
     broker: Optional[str] = None
     purchase_date: datetime
+    investment_type: Literal["SIP", "Lumpsum"] = "Lumpsum"
+    sip_amount: Optional[float] = None
+    sip_frequency: Optional[Literal["Monthly", "Quarterly", "Yearly"]] = None
+    next_sip_date: Optional[datetime] = None
 
 class FixedDepositCreate(BaseModel):
     bank: str
