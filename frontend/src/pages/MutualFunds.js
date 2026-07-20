@@ -77,6 +77,23 @@ const MutualFunds = () => {
       await axiosInstance.post('/mutual-funds', payload);
       toast.success('Mutual fund added successfully');
       setIsModalOpen(false);
+      setFormData({
+        amc: '',
+        scheme_name: '',
+        folio_number: '',
+        owner: 'Myself',
+        investment_type: 'SIP',
+        invested_value: '',
+        current_value: '',
+        units: '',
+        purchase_nav: '',
+        current_nav: '',
+        purchase_date: new Date().toISOString().split('T')[0],
+        sip_amount: '',
+        sip_frequency: 'Monthly',
+        sip_day: '',
+        goal: 'Retirement',
+      });
       fetchMutualFunds();
     } catch (error) {
       toast.error('Failed to add mutual fund');
@@ -196,6 +213,17 @@ const MutualFunds = () => {
                       step="0.001"
                       value={formData.units}
                       onChange={(e) => setFormData({ ...formData, units: e.target.value })}
+                      required
+                      className="bg-[#060908] border-white/5 text-white"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[#9CA3AF]">Purchase NAV (₹)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={formData.purchase_nav}
+                      onChange={(e) => setFormData({ ...formData, purchase_nav: e.target.value })}
                       required
                       className="bg-[#060908] border-white/5 text-white"
                     />

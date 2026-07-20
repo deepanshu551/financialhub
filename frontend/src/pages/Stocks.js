@@ -60,16 +60,35 @@ const Stocks = () => {
       };
       if (formData.investment_type === 'SIP') {
         payload.sip_amount = formData.sip_amount ? parseFloat(formData.sip_amount) : null;
-        payload.next_sip_date = formData.next_sip_date ? new Date(formData.next_sip_date).toISOString() : null;
+        payload.sip_day = formData.sip_day ? parseInt(formData.sip_day, 10) : null;
+        payload.next_sip_date = payload.sip_day
+          ? computeNextSipDate(payload.sip_day, formData.sip_frequency)
+          : null;
       } else {
         // Lumpsum: strip empty SIP fields so backend Pydantic validation passes
         delete payload.sip_amount;
         delete payload.sip_frequency;
+        delete payload.sip_day;
         delete payload.next_sip_date;
       }
       await axiosInstance.post('/stocks', payload);
       toast.success('Stock added successfully');
       setIsModalOpen(false);
+      setFormData({
+        stock_name: '',
+        ticker: '',
+        exchange: 'NSE',
+        quantity: '',
+        average_price: '',
+        current_price: '',
+        sector: '',
+        broker: '',
+        purchase_date: new Date().toISOString().split('T')[0],
+        investment_type: 'Lumpsum',
+        sip_amount: '',
+        sip_frequency: 'Monthly',
+        sip_day: '',
+      });
       fetchStocks();
     } catch (error) {
       toast.error('Failed to add stock');
