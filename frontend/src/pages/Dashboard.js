@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import MetricCard from '@/components/cards/MetricCard';
 import NetWorthChart from '@/components/charts/NetWorthChart';
@@ -23,6 +24,7 @@ import {
 } from '@phosphor-icons/react';
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const [summary, setSummary] = useState(null);
   const [expenseByCategory, setExpenseByCategory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -250,6 +252,7 @@ const Dashboard = () => {
               <p className="text-[#9CA3AF] text-sm mt-1">Latest activity</p>
             </div>
             <Button
+              onClick={() => navigate('/transactions')}
               data-testid="view-all-transactions"
               className="bg-[#FBBF24] hover:bg-[#F59E0B] text-[#060908]"
             >
@@ -304,6 +307,7 @@ const Dashboard = () => {
         {/* Quick Actions */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Button
+            onClick={() => navigate('/expenses')}
             data-testid="add-expense-btn"
             className="bg-[#0C1310] border border-white/5 hover:border-white/10 text-white h-24 flex flex-col gap-2 hover:-translate-y-1 transition-all"
           >
@@ -311,6 +315,7 @@ const Dashboard = () => {
             <span>Add Expense</span>
           </Button>
           <Button
+            onClick={() => navigate('/income')}
             data-testid="add-income-btn"
             className="bg-[#0C1310] border border-white/5 hover:border-white/10 text-white h-24 flex flex-col gap-2 hover:-translate-y-1 transition-all"
           >
@@ -318,6 +323,7 @@ const Dashboard = () => {
             <span>Add Income</span>
           </Button>
           <Button
+            onClick={() => navigate('/mutual-funds')}
             data-testid="add-investment-btn"
             className="bg-[#0C1310] border border-white/5 hover:border-white/10 text-white h-24 flex flex-col gap-2 hover:-translate-y-1 transition-all"
           >
@@ -325,6 +331,7 @@ const Dashboard = () => {
             <span>Add Investment</span>
           </Button>
           <Button
+            onClick={() => navigate('/goals')}
             data-testid="create-goal-btn"
             className="bg-[#0C1310] border border-white/5 hover:border-white/10 text-white h-24 flex flex-col gap-2 hover:-translate-y-1 transition-all"
           >
