@@ -57,6 +57,15 @@ const Stocks = () => {
         current_price: parseFloat(formData.current_price),
         purchase_date: new Date(formData.purchase_date).toISOString(),
       };
+      if (formData.investment_type === 'SIP') {
+        payload.sip_amount = formData.sip_amount ? parseFloat(formData.sip_amount) : null;
+        payload.next_sip_date = formData.next_sip_date ? new Date(formData.next_sip_date).toISOString() : null;
+      } else {
+        // Lumpsum: strip empty SIP fields so backend Pydantic validation passes
+        delete payload.sip_amount;
+        delete payload.sip_frequency;
+        delete payload.next_sip_date;
+      }
       await axiosInstance.post('/stocks', payload);
       toast.success('Stock added successfully');
       setIsModalOpen(false);
@@ -341,21 +350,6 @@ const Stocks = () => {
                           <TrendUp size={14} weight="bold" />
                           <span className="text-sm tabular-nums">{formatCurrency(Math.abs(gain))} ({gainPct}%)</span>
                         </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })
-            )}
-          </div>
-        </Card>
-      </div>
-    </Layout>
-  );
-};
-
-export default Stocks;
-         </div>
                       </div>
                     </div>
                   </motion.div>

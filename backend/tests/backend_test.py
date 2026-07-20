@@ -305,6 +305,86 @@ class TestGold:
         assert r.status_code == 200
 
 
+# ---------------- NEW: STOCKS SIP ----------------
+class TestStocksSIP:
+    lumpsum_id = None
+    sip_id = None
+
+    def test_create_stock_lumpsum(self, admin_session):
+        payload = {
+            "stock_name": "TEST_LumpStock",
+            "ticker": "TESTL",
+            "exchange": "NSE",
+            "quantity": 10.0,
+            "average_price": 100.0,
+            "current_price": 120.0,
+            "sector": "IT",
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+            "investment_type": "Lumpsum",
+        }
+        r = admin_session.post(f"{API}/stocks", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["stock_name"] == "TEST_LumpStock"
+        assert data["investment_type"] == "Lumpsum"
+        assert data.get("sip_amount") in (None, 0, 0.0)
+        TestStocksSIP.lumpsum_id = data["id"]
+
+    def test_create_stock_sip(self, admin_session):
+        payload = {
+            "stock_name": "TEST_SIPStock",
+            "ticker": "TESTS",
+            "exchange": "NSE",
+            "quantity": 5.0,
+            "average_price": 200.0,
+            "current_price": 220.0,
+            "sector": "Finance",
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+            "investment_type": "SIP",
+            "sip_amount": 5000.0,
+            "sip_frequency": "Monthly",
+            "next_sip_date": _iso(datetime.now(timezone.utc) + timedelta(days=15)),
+        }
+        r = admin_session.post(f"{API}/stocks", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["investment_type"] == "SIP"
+        assert data["sip_amount"] == 5000.0
+        assert data["sip_frequency"] == "Monthly"
+        assert data.get("next_sip_date") is not None
+        TestStocksSIP.sip_id = data["id"]
+
+    def test_get_stocks_returns_sip_fields(self, admin_session):
+        r = admin_session.get(f"{API}/stocks")
+        assert r.status_code == 200
+        stocks = r.json()
+        sip = next((s for s in stocks if s["id"] == TestStocksSIP.sip_id), None)
+        assert sip is not None
+        assert sip["investment_type"] == "SIP"
+        assert sip["sip_amount"] == 5000.0
+        assert sip["sip_frequency"] == "Monthly"
+        assert sip["next_sip_date"] is not None
+
+    def test_notifications_include_stock_sip(self, admin_session):
+        r = admin_session.get(f"{API}/notifications")
+        assert r.status_code == 200
+        notifs = r.json()
+        stock_sip_notifs = [n for n in notifs if n.get("id") == f"stock-sip-{TestStocksSIP.sip_id}"]
+        assert len(stock_sip_notifs) == 1, f"Expected stock SIP notification, got: {[n.get('id') for n in notifs]}"
+        n = stock_sip_notifs[0]
+        assert n["type"] == "SIP"
+        assert "TEST_SIPStock" in n["title"]
+        assert n["priority"] in ("low", "medium", "high")
+
+    def test_delete_stocks(self, admin_session):
+        if TestStocksSIP.lumpsum_id:
+            r = admin_session.delete(f"{API}/stocks/{TestStocksSIP.lumpsum_id}")
+            assert r.status_code == 200
+        if TestStocksSIP.sip_id:
+            r = admin_session.delete(f"{API}/stocks/{TestStocksSIP.sip_id}")
+            assert r.status_code == 200
+
+
 # ---------------- NEW: TRANSACTIONS UNIFIED ----------------
 class TestTransactionsAll:
     def test_transactions_all(self, admin_session):
