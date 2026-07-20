@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import axiosInstance from '@/lib/axios';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { computeNextSipDate, sipCadenceLabel } from '@/lib/sipUtils';
 import { Plus, ChartPieSlice, TrendUp } from '@phosphor-icons/react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -30,6 +31,7 @@ const MutualFunds = () => {
     purchase_date: new Date().toISOString().split('T')[0],
     sip_amount: '',
     sip_frequency: 'Monthly',
+    sip_day: '',
     goal: 'Retirement',
   });
 
@@ -58,9 +60,20 @@ const MutualFunds = () => {
         units: parseFloat(formData.units),
         purchase_nav: parseFloat(formData.purchase_nav),
         current_nav: parseFloat(formData.current_nav),
-        sip_amount: formData.sip_amount ? parseFloat(formData.sip_amount) : null,
         purchase_date: new Date(formData.purchase_date).toISOString(),
       };
+      if (formData.investment_type === 'SIP') {
+        payload.sip_amount = formData.sip_amount ? parseFloat(formData.sip_amount) : null;
+        payload.sip_day = formData.sip_day ? parseInt(formData.sip_day, 10) : null;
+        payload.next_sip_date = payload.sip_day
+          ? computeNextSipDate(payload.sip_day, formData.sip_frequency)
+          : null;
+      } else {
+        delete payload.sip_amount;
+        delete payload.sip_frequency;
+        delete payload.sip_day;
+        delete payload.next_sip_date;
+      }
       await axiosInstance.post('/mutual-funds', payload);
       toast.success('Mutual fund added successfully');
       setIsModalOpen(false);
@@ -221,6 +234,50 @@ const MutualFunds = () => {
                       </SelectContent>
                     </Select>
                   </div>
+                  {formData.investment_type === 'SIP' && (
+                    <>
+                      <div>
+                        <Label className="text-[#9CA3AF]">SIP Amount (₹)</Label>
+                        <Input
+                          type="number"
+                          value={formData.sip_amount}
+                          onChange={(e) => setFormData({ ...formData, sip_amount: e.target.value })}
+                          data-testid="mf-sip-amount-input"
+                          placeholder="5000"
+                          className="bg-[#060908] border-white/5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-[#9CA3AF]">SIP Frequency</Label>
+                        <Select value={formData.sip_frequency} onValueChange={(v) => setFormData({ ...formData, sip_frequency: v })}>
+                          <SelectTrigger data-testid="mf-sip-frequency-select" className="bg-[#060908] border-white/5 text-white">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="bg-[#0C1310] border-white/10 text-white">
+                            {['Monthly', 'Quarterly', 'Yearly'].map((f) => (
+                              <SelectItem key={f} value={f}>{f}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-2">
+                        <Label className="text-[#9CA3AF]">SIP Day of Month (1-31)</Label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="31"
+                          value={formData.sip_day}
+                          onChange={(e) => setFormData({ ...formData, sip_day: e.target.value })}
+                          data-testid="mf-sip-day-input"
+                          placeholder="e.g. 5 for 5th of every month"
+                          className="bg-[#060908] border-white/5 text-white"
+                        />
+                        <p className="text-[10px] text-[#6B7280] mt-1">
+                          Next SIP date is auto-calculated from this day.
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
                 <Button type="submit" className="w-full bg-[#FBBF24] hover:bg-[#F59E0B] text-[#060908]">
                   Add Fund
@@ -282,13 +339,30 @@ const MutualFunds = () => {
                         <div className="flex-1">
                           <p className="text-white font-medium">{fund.scheme_name}</p>
                           <p className="text-[#9CA3AF] text-sm">{fund.amc} • {fund.owner}</p>
-                          <div className="flex items-center gap-4 mt-2 text-xs text-[#6B7280]">
+                          <div className="flex items-center gap-4 mt-2 text-xs text-[#6B7280] flex-wrap">
                             <span>{fund.investment_type}</span>
                             <span>•</span>
                             <span>Units: {fund.units}</span>
                             <span>•</span>
                             <span>NAV: ₹{fund.current_nav}</span>
                           </div>
+                          {fund.investment_type === 'SIP' && fund.sip_amount && (
+                            <div className="flex items-center gap-3 mt-2 text-xs flex-wrap">
+                              <span className="text-[#FBBF24]">₹{fund.sip_amount} / {fund.sip_frequency}</span>
+                              {fund.sip_day && (
+                                <>
+                                  <span className="text-[#6B7280]">•</span>
+                                  <span className="text-[#9CA3AF]">{sipCadenceLabel(fund.sip_day, fund.sip_frequency)}</span>
+                                </>
+                              )}
+                              {fund.next_sip_date && (
+                                <>
+                                  <span className="text-[#6B7280]">•</span>
+                                  <span className="text-[#9CA3AF]">Next: {new Date(fund.next_sip_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                                </>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">

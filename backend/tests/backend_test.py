@@ -385,6 +385,152 @@ class TestStocksSIP:
             assert r.status_code == 200
 
 
+# ---------------- NEW: SIP DAY OF MONTH (iteration 8) ----------------
+class TestSipDayField:
+    """Verify optional sip_day field on Stocks & MFs (1-31, else 422)."""
+    stock_id = None
+    mf_id = None
+
+    def test_create_stock_sip_with_sip_day(self, admin_session):
+        payload = {
+            "stock_name": "TEST_SIPDayStock",
+            "ticker": "TSDST",
+            "exchange": "NSE",
+            "quantity": 3.0,
+            "average_price": 150.0,
+            "current_price": 170.0,
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+            "investment_type": "SIP",
+            "sip_amount": 4000.0,
+            "sip_frequency": "Monthly",
+            "next_sip_date": _iso(datetime.now(timezone.utc) + timedelta(days=10)),
+            "sip_day": 5,
+        }
+        r = admin_session.post(f"{API}/stocks", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["sip_day"] == 5
+        TestSipDayField.stock_id = data["id"]
+
+        # GET verifies persistence
+        g = admin_session.get(f"{API}/stocks")
+        assert g.status_code == 200
+        s = next((x for x in g.json() if x["id"] == TestSipDayField.stock_id), None)
+        assert s is not None
+        assert s.get("sip_day") == 5
+
+    def test_create_stock_lumpsum_no_sip_day(self, admin_session):
+        payload = {
+            "stock_name": "TEST_LumpNoSipDay",
+            "ticker": "TLNSD",
+            "exchange": "NSE",
+            "quantity": 1.0,
+            "average_price": 100.0,
+            "current_price": 110.0,
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+            "investment_type": "Lumpsum",
+        }
+        r = admin_session.post(f"{API}/stocks", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data.get("sip_day") in (None, 0)
+        admin_session.delete(f"{API}/stocks/{data['id']}")
+
+    @pytest.mark.parametrize("bad_day", [0, 32, -1, 100])
+    def test_create_stock_invalid_sip_day_rejected(self, admin_session, bad_day):
+        payload = {
+            "stock_name": f"TEST_BadDay_{bad_day}",
+            "ticker": "BAD",
+            "exchange": "NSE",
+            "quantity": 1.0,
+            "average_price": 100.0,
+            "current_price": 110.0,
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+            "investment_type": "SIP",
+            "sip_amount": 1000.0,
+            "sip_frequency": "Monthly",
+            "sip_day": bad_day,
+        }
+        r = admin_session.post(f"{API}/stocks", json=payload)
+        assert r.status_code == 422, f"sip_day={bad_day} should be rejected. got {r.status_code}: {r.text}"
+
+    def test_create_mf_sip_with_sip_day(self, admin_session):
+        payload = {
+            "amc": "TEST_HDFC AMC",
+            "scheme_name": "TEST_SIP Day MF",
+            "owner": "Myself",
+            "investment_type": "SIP",
+            "invested_value": 60000.0,
+            "current_value": 65000.0,
+            "units": 500.0,
+            "purchase_nav": 120.0,
+            "current_nav": 130.0,
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+            "sip_amount": 5000.0,
+            "sip_frequency": "Monthly",
+            "next_sip_date": _iso(datetime.now(timezone.utc) + timedelta(days=10)),
+            "sip_day": 15,
+            "goal": "Retirement",
+        }
+        r = admin_session.post(f"{API}/mutual-funds", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["sip_day"] == 15
+        TestSipDayField.mf_id = data["id"]
+
+        # GET persistence
+        g = admin_session.get(f"{API}/mutual-funds")
+        assert g.status_code == 200
+        mf = next((x for x in g.json() if x["id"] == TestSipDayField.mf_id), None)
+        assert mf is not None
+        assert mf.get("sip_day") == 15
+
+    def test_create_mf_lumpsum_no_sip_day(self, admin_session):
+        payload = {
+            "amc": "TEST_LumpAMC",
+            "scheme_name": "TEST_LumpMF",
+            "owner": "Myself",
+            "investment_type": "Lumpsum",
+            "invested_value": 100000.0,
+            "current_value": 110000.0,
+            "units": 800.0,
+            "purchase_nav": 125.0,
+            "current_nav": 137.5,
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+        }
+        r = admin_session.post(f"{API}/mutual-funds", json=payload)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data.get("sip_day") in (None, 0)
+        admin_session.delete(f"{API}/mutual-funds/{data['id']}")
+
+    @pytest.mark.parametrize("bad_day", [0, 32, 40])
+    def test_create_mf_invalid_sip_day_rejected(self, admin_session, bad_day):
+        payload = {
+            "amc": "TEST_BadAMC",
+            "scheme_name": f"TEST_BadMF_{bad_day}",
+            "owner": "Myself",
+            "investment_type": "SIP",
+            "invested_value": 1000.0,
+            "current_value": 1000.0,
+            "units": 10.0,
+            "purchase_nav": 100.0,
+            "current_nav": 100.0,
+            "purchase_date": _iso(datetime.now(timezone.utc)),
+            "sip_amount": 1000.0,
+            "sip_frequency": "Monthly",
+            "sip_day": bad_day,
+        }
+        r = admin_session.post(f"{API}/mutual-funds", json=payload)
+        assert r.status_code == 422, f"MF sip_day={bad_day} should be rejected. got {r.status_code}: {r.text}"
+
+    def test_cleanup_sip_day_records(self, admin_session):
+        if TestSipDayField.stock_id:
+            admin_session.delete(f"{API}/stocks/{TestSipDayField.stock_id}")
+        if TestSipDayField.mf_id:
+            admin_session.delete(f"{API}/mutual-funds/{TestSipDayField.mf_id}")
+
+
 # ---------------- NEW: TRANSACTIONS UNIFIED ----------------
 class TestTransactionsAll:
     def test_transactions_all(self, admin_session):

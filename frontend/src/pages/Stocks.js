@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import axiosInstance from '@/lib/axios';
 import { formatCurrency } from '@/lib/utils';
+import { computeNextSipDate, sipCadenceLabel } from '@/lib/sipUtils';
 import { Plus, CurrencyCircleDollar, TrendUp } from '@phosphor-icons/react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -29,7 +30,7 @@ const Stocks = () => {
     investment_type: 'Lumpsum',
     sip_amount: '',
     sip_frequency: 'Monthly',
-    next_sip_date: '',
+    sip_day: '',
   });
 
   useEffect(() => {
@@ -238,14 +239,20 @@ const Stocks = () => {
                         </Select>
                       </div>
                       <div className="col-span-2">
-                        <Label className="text-[#9CA3AF]">Next SIP Date</Label>
+                        <Label className="text-[#9CA3AF]">SIP Day of Month (1-31)</Label>
                         <Input
-                          type="date"
-                          value={formData.next_sip_date}
-                          onChange={(e) => setFormData({ ...formData, next_sip_date: e.target.value })}
-                          data-testid="stock-next-sip-date-input"
+                          type="number"
+                          min="1"
+                          max="31"
+                          value={formData.sip_day}
+                          onChange={(e) => setFormData({ ...formData, sip_day: e.target.value })}
+                          data-testid="stock-sip-day-input"
+                          placeholder="e.g. 5 for 5th of every month"
                           className="bg-[#060908] border-white/5 text-white"
                         />
+                        <p className="text-[10px] text-[#6B7280] mt-1">
+                          Next SIP date is auto-calculated from this day.
+                        </p>
                       </div>
                     </>
                   )}
@@ -331,8 +338,14 @@ const Stocks = () => {
                             )}
                           </div>
                           {stock.investment_type === 'SIP' && stock.sip_amount && (
-                            <div className="flex items-center gap-3 mt-2 text-xs">
+                            <div className="flex items-center gap-3 mt-2 text-xs flex-wrap">
                               <span className="text-[#FBBF24]">₹{stock.sip_amount} / {stock.sip_frequency}</span>
+                              {stock.sip_day && (
+                                <>
+                                  <span className="text-[#6B7280]">•</span>
+                                  <span className="text-[#9CA3AF]">{sipCadenceLabel(stock.sip_day, stock.sip_frequency)}</span>
+                                </>
+                              )}
                               {stock.next_sip_date && (
                                 <>
                                   <span className="text-[#6B7280]">•</span>

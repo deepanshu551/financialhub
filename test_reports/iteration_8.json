@@ -1,0 +1,41 @@
+{
+  "summary": "Verified new SIP Day of Month (1-31) feature. BACKEND: added 12 new pytest cases in TestSipDayField covering sip_day persistence (Stocks+MFs), Lumpsum-without-sip_day, and validation rejection (0/32/-1/40) — all 58/58 tests pass. FRONTEND: Stocks SIP with sip_day=5 works end-to-end (persistence, badge, '5th of every month' cadence label). Two frontend bugs discovered: (1) CRITICAL — MutualFunds.js form is missing the required 'purchase_nav' input field, so ALL new MF adds (SIP and Lumpsum) return 422 float_type on purchase_nav=null. (2) MEDIUM — Stocks.js handleSubmit does NOT auto-compute next_sip_date from sip_day (uses non-existent formData.next_sip_date), so new stock SIPs are persisted with next_sip_date=null and 'Next:' date is never shown for freshly added stocks. Also observed a minor form-state persistence issue in Stocks.js (formData retains previous investment_type='SIP' after successful add, so the next 'Lumpsum' quick-add still submits as SIP).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MutualFunds.js Add-Fund modal", "issue": "Missing required input for purchase_nav — the state has purchase_nav:'' but no <Input> is rendered for it. Backend model MutualFundCreate requires purchase_nav (float). Result: every attempt to add a mutual fund (SIP or Lumpsum) fails with 422 float_type / Input should be a valid number (input=null). Reproduce: /mutual-funds -> Add Mutual Fund -> fill all visible fields -> Save -> toast 'Failed to add mutual fund', console shows 422 on POST /api/mutual-funds with detail loc=['body','purchase_nav']. Fix: add a Purchase NAV Input bound to formData.purchase_nav (mirror the existing Current NAV field).", "selector": "input[name=purchase_nav] (missing)", "priority": "CRITICAL"},
+      {"component": "Stocks.js handleSubmit", "issue": "next_sip_date is NOT auto-computed from sip_day. formData has no next_sip_date key, so `formData.next_sip_date` is undefined and payload.next_sip_date=null. Requirement (per PR description): 'frontend auto-computes next_sip_date from sip_day + sip_frequency'. Fix: replace line 63 with `payload.sip_day = formData.sip_day ? parseInt(formData.sip_day,10) : null; payload.next_sip_date = payload.sip_day ? computeNextSipDate(payload.sip_day, formData.sip_frequency) : null;` (mirroring MutualFunds.js L67-70).", "selector": "handleSubmit()", "priority": "HIGH"},
+      {"component": "Stocks.js handleSubmit — sip_day for Lumpsum", "issue": "For Lumpsum, sip_day is not stripped from payload. If user first picked SIP + filled sip_day then switched to Lumpsum, sip_day='5' string still flows in via {...formData}. Backend accepts (Optional[int] coerces '5'→5) so no 422, but semantically incorrect. Also sip_day='' empty-string reaches backend for Lumpsum first-attempt — currently accepted (pydantic coerces '' to None in lax mode). Recommend explicitly deleting sip_day in the Lumpsum branch.", "selector": "handleSubmit() Lumpsum branch", "priority": "MEDIUM"},
+      {"component": "Stocks.js — form state doesn't reset after add", "issue": "After successful Add, formData persists (still SIP with previous sip_amount/sip_day). Reopening the modal to add a 'Lumpsum' stock without changing the type submits the stale SIP values. Observed: adding TEST_iter8_LumpStock with default investment_type went through as SIP (backend response investment_type='SIP', sip_amount=3000). Fix: reset formData to initial state on modal close / successful submit.", "selector": "handleSubmit() success branch", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "MutualFunds Add (any type)", "issue": "POST /api/mutual-funds returns 422 because purchase_nav is null. Blocks the entire feature under test (sip_day on MFs) end-to-end in UI, even though the backend and model accept sip_day correctly.", "affected_selectors": ["add-mutual-fund-button", "mf-sip-day-input"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "URGENT: Add the missing 'Purchase NAV' Input in MutualFunds.js modal (bind to formData.purchase_nav) — without it every MF add 422s.",
+    "Fix Stocks.js handleSubmit to auto-compute next_sip_date from sip_day using computeNextSipDate(sip_day, sip_frequency) — mirror MutualFunds.js.",
+    "Reset formData in Stocks.js after successful add (or on modal close) to avoid the SIP-state persisting into the next 'Lumpsum' add.",
+    "Strip formData.sip_day in Stocks.js Lumpsum branch (delete payload.sip_day) for consistency with the sip_amount/sip_frequency handling."
+  ],
+  "critical_code_review_comments": [
+    "models.py L58 & L76 correctly declare sip_day: Optional[int] = Field(default=None, ge=1, le=31) — validation working (parametrized 422 tests pass for 0/32/-1/40/100).",
+    "sipUtils.js is clean, handles month rollover and last-day-of-month correctly.",
+    "MutualFunds.js correctly auto-computes next_sip_date from sip_day (L68-70) but Stocks.js does NOT — inconsistency between the two pages.",
+    "MutualFunds.js is missing a purchase_nav <Input> despite the field being required by the backend model; this appears to be a longstanding UI-completeness bug that this iteration didn't cause but which now completely blocks the new sip_day feature at the UI layer.",
+    "Stocks.js — Delete stock UI is still missing; users cannot remove stocks from the portfolio through the UI (flagged in iter7 also; not part of this feature but worth tracking).",
+    "Both pages surface generic 'Failed to add …' toast on 422; consider showing backend detail so the missing-field 422 would have been obvious to a user."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (added TestSipDayField with 12 parametrized tests for sip_day accept/reject on Stocks & MFs)"
+  ],
+  "success_rate": {"backend": "100% (58/58 tests, incl. 12 new sip_day tests)", "frontend": "50% — Stocks SIP path with sip_day works; MF path completely blocked by missing purchase_nav input; Stocks next_sip_date auto-compute broken"},
+  "test_credentials": "admin@wealthdashboard.com / admin123 - working",
+  "seed_data_creation": "Created TEST_iter8_SIPStock, TEST_iter8_LumpStock via UI (both cleaned up via API). No stray TEST_ MF data (MF add attempts all 422-failed).",
+  "retest_needed": true,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "After main agent fixes the two frontend bugs (MF purchase_nav input + Stocks next_sip_date auto-compute + optional form reset), retest: (1) MF SIP add with sip_day=5 -> list shows '5th of every month' & 'Next:' date; (2) MF Lumpsum add -> saves cleanly, no SIP fields sent; (3) Stocks SIP add with sip_day=5 -> next_sip_date should be non-null in backend and 'Next:' badge should show on the newly added item (currently only shows on pre-seeded data). Backend suite already covers sip_day validation and persistence — no changes needed there.",
+  "rca of the issue": "Bug 1 (MF 422): MutualFunds.js state initializes purchase_nav='' but the JSX has no matching Input control. handleSubmit does parseFloat(formData.purchase_nav) = parseFloat('') = NaN, which JSON.stringify converts to null. Backend Pydantic v2 rejects null for float field with float_type error. Fix: render <Input type='number' step='0.01' value={formData.purchase_nav} onChange={...}> next to Current NAV. Bug 2 (Stocks next_sip_date): Stocks.js formData was refactored to add sip_day but the earlier next_sip_date state key was removed; handleSubmit still references the removed key so payload.next_sip_date=null always. Fix: mirror MutualFunds.js pattern — compute next_sip_date via computeNextSipDate(payload.sip_day, formData.sip_frequency). Bug 3 (Stocks form-state persistence): setIsModalOpen(false) after success does not reset formData; add setFormData(initialFormData) after successful POST or in onOpenChange handler when closing."
+}
