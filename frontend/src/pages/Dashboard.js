@@ -110,13 +110,13 @@ const Dashboard = () => {
                 style={{ fontFamily: 'Outfit' }}
                 data-testid="net-worth-value"
               >
-                {formatCurrency(summary?.net_worth || 5800000)}
+                {formatCurrency(summary?.net_worth)}
               </h1>
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 bg-[#10B981]/10 border border-[#10B981]/20 px-4 py-2 rounded-lg">
                   <TrendUp size={20} weight="bold" className="text-[#10B981]" />
                   <span className="text-[#10B981] font-medium tabular-nums">
-                    {formatCurrency(summary?.todays_gain || 45000)}
+                    {formatCurrency(summary?.todays_gain)}
                   </span>
                 </div>
                 <span className="text-[#9CA3AF] text-sm">Today's Gain</span>
