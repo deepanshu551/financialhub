@@ -12,6 +12,16 @@ Build a production-ready Personal Finance Management Web Application - a complet
 - Indian family head managing wealth for entire family
 - Individual investor tracking personal finances
 
+### Iteration 5 (Feb 2026) - Stock SIP + SIP Day of Month
+- **Stock SIP support** (parity with MFs): investment_type Lumpsum/SIP, sip_amount, sip_frequency (Monthly/Quarterly/Yearly).
+- **SIP Day of Month field (1-31)** on both Stocks and Mutual Funds. Frontend auto-computes `next_sip_date` from `sip_day + sip_frequency` using `sipUtils.computeNextSipDate` (handles Feb/short-month rollover).
+- List UI shows cadence label like "5th of every month" via `sipCadenceLabel`.
+- MutualFunds page: added missing Purchase NAV input + full SIP form (previously had SIP in state but no UI).
+- Form state resets after successful add on both pages.
+- Backend `/api/notifications/upcoming` aggregates Stock SIPs alongside MF SIPs, FD maturity, insurance renewals.
+- Bug fixed: Stocks.js JSX had duplicated closing block after `export default` causing full frontend compile failure.
+- Test coverage: TestSipDayField (12 pytest cases: persist Stocks/MFs sip_day, reject 0/32/-1/40/100). Iterations 7/8/9 all green.
+
 ### Iteration 4 (Feb 2026) - Calculators + Theme Toggle
 - **3 New Calculators**: Retirement Planner (corpus + monthly SIP based on inflation & pre/post return rates), Emergency Fund (target + shortfall + progress with save-months countdown), Net Worth Forecast (compounded + SIP with 5-year milestones)
 - **Dark/Light Mode Toggle**: Sun/Moon icon in Header, persisted in localStorage, CSS attribute-based overrides (`[data-theme='light']`) so all 17 pages switch instantly without refactoring
