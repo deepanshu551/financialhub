@@ -55,6 +55,7 @@ class MutualFundCreate(BaseModel):
     sip_amount: Optional[float] = None
     sip_frequency: Optional[Literal["Monthly", "Quarterly", "Yearly"]] = None
     next_sip_date: Optional[datetime] = None
+    sip_day: Optional[int] = Field(default=None, ge=1, le=31)
     goal: Optional[Literal["Retirement", "House", "Child", "Emergency", "Vacation", "Education"]] = None
 
 class StockCreate(BaseModel):
@@ -68,6 +69,11 @@ class StockCreate(BaseModel):
     industry: Optional[str] = None
     broker: Optional[str] = None
     purchase_date: datetime
+    investment_type: Literal["SIP", "Lumpsum"] = "Lumpsum"
+    sip_amount: Optional[float] = None
+    sip_frequency: Optional[Literal["Monthly", "Quarterly", "Yearly"]] = None
+    next_sip_date: Optional[datetime] = None
+    sip_day: Optional[int] = Field(default=None, ge=1, le=31)
 
 class FixedDepositCreate(BaseModel):
     bank: str

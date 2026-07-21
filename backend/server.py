@@ -538,7 +538,7 @@ async def get_notifications(user: dict = Depends(current_user)):
     upcoming_days = 30
     notifications = []
     
-    # Upcoming SIPs
+    # Upcoming SIPs (Mutual Funds)
     funds = await db.mutual_funds.find({
         "user_id": user["id"],
         "next_sip_date": {"$exists": True, "$ne": None}
@@ -556,6 +556,31 @@ async def get_notifications(user: dict = Depends(current_user)):
                         "type": "SIP",
                         "title": f"Upcoming SIP: {f['scheme_name']}",
                         "description": f"\u20b9{f.get('sip_amount', 0):,.0f} on {sip_date.strftime('%d %b %Y')}",
+                        "date": sip_date.isoformat(),
+                        "priority": "medium",
+                    })
+            except Exception:
+                pass
+    
+    # Upcoming SIPs (Stocks)
+    stock_sips = await db.stocks.find({
+        "user_id": user["id"],
+        "investment_type": "SIP",
+        "next_sip_date": {"$exists": True, "$ne": None}
+    }, {"_id": 0}).to_list(500)
+    for s in stock_sips:
+        if s.get("next_sip_date"):
+            try:
+                sip_date = s["next_sip_date"] if isinstance(s["next_sip_date"], datetime) else datetime.fromisoformat(str(s["next_sip_date"]).replace("Z", "+00:00"))
+                if sip_date.tzinfo is None:
+                    sip_date = sip_date.replace(tzinfo=timezone.utc)
+                days_until = (sip_date - now).days
+                if 0 <= days_until <= upcoming_days:
+                    notifications.append({
+                        "id": f"stock-sip-{s['id']}",
+                        "type": "SIP",
+                        "title": f"Upcoming Stock SIP: {s['stock_name']}",
+                        "description": f"\u20b9{s.get('sip_amount', 0):,.0f} on {sip_date.strftime('%d %b %Y')}",
                         "date": sip_date.isoformat(),
                         "priority": "medium",
                     })

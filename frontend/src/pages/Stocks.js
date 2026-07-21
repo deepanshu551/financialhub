@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import axiosInstance from '@/lib/axios';
 import { formatCurrency } from '@/lib/utils';
+import { computeNextSipDate, sipCadenceLabel } from '@/lib/sipUtils';
 import { Plus, CurrencyCircleDollar, TrendUp } from '@phosphor-icons/react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -26,6 +27,10 @@ const Stocks = () => {
     sector: '',
     broker: '',
     purchase_date: new Date().toISOString().split('T')[0],
+    investment_type: 'Lumpsum',
+    sip_amount: '',
+    sip_frequency: 'Monthly',
+    sip_day: '',
   });
 
   useEffect(() => {
@@ -53,9 +58,37 @@ const Stocks = () => {
         current_price: parseFloat(formData.current_price),
         purchase_date: new Date(formData.purchase_date).toISOString(),
       };
+      if (formData.investment_type === 'SIP') {
+        payload.sip_amount = formData.sip_amount ? parseFloat(formData.sip_amount) : null;
+        payload.sip_day = formData.sip_day ? parseInt(formData.sip_day, 10) : null;
+        payload.next_sip_date = payload.sip_day
+          ? computeNextSipDate(payload.sip_day, formData.sip_frequency)
+          : null;
+      } else {
+        // Lumpsum: strip empty SIP fields so backend Pydantic validation passes
+        delete payload.sip_amount;
+        delete payload.sip_frequency;
+        delete payload.sip_day;
+        delete payload.next_sip_date;
+      }
       await axiosInstance.post('/stocks', payload);
       toast.success('Stock added successfully');
       setIsModalOpen(false);
+      setFormData({
+        stock_name: '',
+        ticker: '',
+        exchange: 'NSE',
+        quantity: '',
+        average_price: '',
+        current_price: '',
+        sector: '',
+        broker: '',
+        purchase_date: new Date().toISOString().split('T')[0],
+        investment_type: 'Lumpsum',
+        sip_amount: '',
+        sip_frequency: 'Monthly',
+        sip_day: '',
+      });
       fetchStocks();
     } catch (error) {
       toast.error('Failed to add stock');
@@ -136,6 +169,18 @@ const Stocks = () => {
                     </Select>
                   </div>
                   <div>
+                    <Label className="text-[#9CA3AF]">Investment Type</Label>
+                    <Select value={formData.investment_type} onValueChange={(value) => setFormData({ ...formData, investment_type: value })}>
+                      <SelectTrigger data-testid="stock-investment-type-select" className="bg-[#060908] border-white/5 text-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-[#0C1310] border-white/10 text-white">
+                        <SelectItem value="Lumpsum">Lumpsum</SelectItem>
+                        <SelectItem value="SIP">SIP</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
                     <Label className="text-[#9CA3AF]">Quantity</Label>
                     <Input
                       type="number"
@@ -186,6 +231,50 @@ const Stocks = () => {
                       className="bg-[#060908] border-white/5 text-white"
                     />
                   </div>
+                  {formData.investment_type === 'SIP' && (
+                    <>
+                      <div>
+                        <Label className="text-[#9CA3AF]">SIP Amount (₹)</Label>
+                        <Input
+                          type="number"
+                          value={formData.sip_amount}
+                          onChange={(e) => setFormData({ ...formData, sip_amount: e.target.value })}
+                          data-testid="stock-sip-amount-input"
+                          placeholder="5000"
+                          className="bg-[#060908] border-white/5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-[#9CA3AF]">SIP Frequency</Label>
+                        <Select value={formData.sip_frequency} onValueChange={(v) => setFormData({ ...formData, sip_frequency: v })}>
+                          <SelectTrigger data-testid="stock-sip-frequency-select" className="bg-[#060908] border-white/5 text-white">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="bg-[#0C1310] border-white/10 text-white">
+                            {['Monthly', 'Quarterly', 'Yearly'].map((f) => (
+                              <SelectItem key={f} value={f}>{f}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-2">
+                        <Label className="text-[#9CA3AF]">SIP Day of Month (1-31)</Label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="31"
+                          value={formData.sip_day}
+                          onChange={(e) => setFormData({ ...formData, sip_day: e.target.value })}
+                          data-testid="stock-sip-day-input"
+                          placeholder="e.g. 5 for 5th of every month"
+                          className="bg-[#060908] border-white/5 text-white"
+                        />
+                        <p className="text-[10px] text-[#6B7280] mt-1">
+                          Next SIP date is auto-calculated from this day.
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
                 <Button type="submit" className="w-full bg-[#FBBF24] hover:bg-[#F59E0B] text-[#060908]">
                   Add Stock
@@ -247,9 +336,14 @@ const Stocks = () => {
                           <CurrencyCircleDollar size={20} weight="duotone" className="text-[#10B981]" />
                         </div>
                         <div className="flex-1">
-                          <p className="text-white font-medium">{stock.stock_name}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-white font-medium">{stock.stock_name}</p>
+                            {stock.investment_type === 'SIP' && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider bg-[#FBBF24]/10 text-[#FBBF24] border border-[#FBBF24]/20 font-bold">SIP</span>
+                            )}
+                          </div>
                           <p className="text-[#9CA3AF] text-sm">{stock.ticker} • {stock.exchange}</p>
-                          <div className="flex items-center gap-4 mt-2 text-xs text-[#6B7280]">
+                          <div className="flex items-center gap-4 mt-2 text-xs text-[#6B7280] flex-wrap">
                             <span>Qty: {stock.quantity}</span>
                             <span>•</span>
                             <span>Avg: ₹{stock.average_price}</span>
@@ -262,6 +356,23 @@ const Stocks = () => {
                               </>
                             )}
                           </div>
+                          {stock.investment_type === 'SIP' && stock.sip_amount && (
+                            <div className="flex items-center gap-3 mt-2 text-xs flex-wrap">
+                              <span className="text-[#FBBF24]">₹{stock.sip_amount} / {stock.sip_frequency}</span>
+                              {stock.sip_day && (
+                                <>
+                                  <span className="text-[#6B7280]">•</span>
+                                  <span className="text-[#9CA3AF]">{sipCadenceLabel(stock.sip_day, stock.sip_frequency)}</span>
+                                </>
+                              )}
+                              {stock.next_sip_date && (
+                                <>
+                                  <span className="text-[#6B7280]">•</span>
+                                  <span className="text-[#9CA3AF]">Next: {new Date(stock.next_sip_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                                </>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">

@@ -1,0 +1,37 @@
+{
+  "summary": "Verified Stock SIP feature end-to-end (backend + frontend). Added 5 new pytest cases for Stock SIP CRUD + notifications. All 46/46 backend tests pass. Full Playwright regression on 15 pages passes. Discovered and FIXED a Lumpsum-add regression introduced by the SIP feature (frontend was sending empty-string SIP fields for Lumpsum, causing 422). After fix: Lumpsum add works, SIP add works with badge & 'Next:' date, and Stock SIP appears on /notifications page.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Add Lumpsum Stock", "issue": "FIXED BY TESTING AGENT: Stocks.js handleSubmit was spreading formData with empty-string sip_amount / next_sip_date even when Lumpsum was chosen, causing backend 422 (float_parsing + datetime_from_date_parsing). Fix: strip SIP fields for Lumpsum, and convert to number/ISO for SIP.", "affected_selectors": ["add-stock-button", "stock-investment-type-select"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Consider applying the same empty-string -> null / omit pattern in MutualFunds.js (and any other page with conditional SIP fields) to prevent similar 422s on Lumpsum submissions across the app.",
+    "Non-blocking: /api/notifications currently returns 'type':'SIP' for both MF and Stock SIPs — front-end distinguishes only via title prefix ('Upcoming Stock SIP: ...'). Consider a distinct subtype ('type':'STOCK_SIP' vs 'MF_SIP') to allow icon/color differentiation later."
+  ],
+  "critical_code_review_comments": [
+    "Backend server.py stock SIP notification logic is correctly implemented (lines 566-588), mirrors MF SIP pattern, uses tz-aware datetime comparison, and respects 30-day window.",
+    "StockCreate model (models.py L60-74) correctly uses Optional for SIP fields with Lumpsum default, so backend accepts Lumpsum without SIP fields cleanly.",
+    "Frontend Stocks.js SIP UI conditional rendering is clean and all three data-testids present (stock-sip-amount-input, stock-sip-frequency-select, stock-next-sip-date-input).",
+    "MINOR: Stocks.js delete-stock UI is missing entirely — no delete button in the portfolio list, so users can only remove test / erroneous entries via API. Existing behaviour, not part of SIP change, but flagged for future improvement.",
+    "MINOR: Stocks.js does not surface backend validation error details in toast; error message is generic 'Failed to add stock'. Consider showing error.response.data.detail for better UX."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (added TestStocksSIP class with 5 tests)",
+    "/app/frontend/src/pages/Stocks.js (fixed payload sanitization in handleSubmit for Lumpsum vs SIP)"
+  ],
+  "success_rate": {"backend": "100% (46/46 tests, incl. 5 new Stock SIP tests)", "frontend": "100% (Lumpsum add, SIP add, SIP badge, Next date, notifications inclusion, 15-page regression all pass)"},
+  "test_credentials": "admin@wealthdashboard.com / admin123 - working",
+  "seed_data_creation": "During testing TEST_Lumpsum_UI_v2 and TEST_SIP_UI_v2 stocks were created via UI and then cleaned up via API DELETE. No residual TEST_ data remains.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iteration 7 verifies Stock SIP feature. Backend + models + notifications aggregation all correct. Frontend Stocks.js had a payload bug (empty SIP strings sent on Lumpsum) that has been fixed by the testing agent. If iterating further, check MutualFunds.js for similar pattern.",
+  "rca of the issue": "Stocks.js formData initialised sip_amount='' and next_sip_date='' as strings. On submit, the payload was built via spread {...formData} regardless of investment_type. Backend Pydantic v2 Optional[float]/Optional[datetime] rejects empty string with 422 (float_parsing / datetime_from_date_parsing). Reproduction: pick 'Lumpsum' and submit -> 422. Fix: in handleSubmit, if investment_type==='SIP' coerce sip_amount to float and next_sip_date to ISO (or null when blank); else delete sip_amount, sip_frequency, next_sip_date from payload before POST."
+}
