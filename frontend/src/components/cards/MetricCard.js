@@ -30,7 +30,7 @@ const MetricCard = ({ title, value, change, changeType, icon: Icon, index = 0 })
             </div>
           )}
         </div>
-        {change !== undefined && (
+        {change !== undefined && change !== null && (
           <div className="flex items-center gap-2">
             {changeType === 'positive' ? (
               <div className="flex items-center gap-1 text-[#10B981] text-sm">

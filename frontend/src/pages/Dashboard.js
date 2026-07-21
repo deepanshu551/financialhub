@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import axiosInstance from '@/lib/axios';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import {
-  Wallet,
   TrendUp,
   TrendDown,
   CurrencyCircleDollar,
@@ -27,32 +26,10 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const [summary, setSummary] = useState(null);
   const [expenseByCategory, setExpenseByCategory] = useState([]);
+  const [assetAllocation, setAssetAllocation] = useState([]);
+  const [netWorthHistory, setNetWorthHistory] = useState([]);
+  const [recentTransactions, setRecentTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  // Mock data for charts
-  const netWorthData = [
-    { month: 'Jan', value: 5000000 },
-    { month: 'Feb', value: 5200000 },
-    { month: 'Mar', value: 5100000 },
-    { month: 'Apr', value: 5400000 },
-    { month: 'May', value: 5600000 },
-    { month: 'Jun', value: 5800000 },
-  ];
-
-  const assetAllocationData = [
-    { name: 'Mutual Funds', value: 2500000, percentage: 43 },
-    { name: 'Stocks', value: 1800000, percentage: 31 },
-    { name: 'Fixed Deposits', value: 1000000, percentage: 17 },
-    { name: 'PPF', value: 300000, percentage: 5 },
-    { name: 'Gold', value: 200000, percentage: 4 },
-  ];
-
-  const recentTransactions = [
-    { id: 1, type: 'expense', description: 'Grocery Shopping', amount: 5000, date: new Date(), category: 'Food' },
-    { id: 2, type: 'income', description: 'Salary Credit', amount: 150000, date: new Date(), category: 'Salary' },
-    { id: 3, type: 'expense', description: 'Electric Bill', amount: 3000, date: new Date(), category: 'Bills' },
-    { id: 4, type: 'investment', description: 'SIP - HDFC Equity Fund', amount: 10000, date: new Date(), category: 'Mutual Fund' },
-  ];
 
   useEffect(() => {
     fetchDashboardData();
@@ -60,12 +37,18 @@ const Dashboard = () => {
 
   const fetchDashboardData = async () => {
     try {
-      const [summaryRes, expenseRes] = await Promise.all([
+      const [summaryRes, expenseRes, allocRes, historyRes, txnRes] = await Promise.all([
         axiosInstance.get('/dashboard/full-summary'),
         axiosInstance.get('/dashboard/expense-by-category'),
+        axiosInstance.get('/dashboard/asset-allocation'),
+        axiosInstance.get('/dashboard/net-worth-history'),
+        axiosInstance.get('/transactions/all'),
       ]);
       setSummary(summaryRes.data);
-      setExpenseByCategory(expenseRes.data);
+      setExpenseByCategory(expenseRes.data || []);
+      setAssetAllocation(allocRes.data || []);
+      setNetWorthHistory(historyRes.data || []);
+      setRecentTransactions((txnRes.data || []).slice(0, 5));
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
     } finally {
@@ -82,6 +65,9 @@ const Dashboard = () => {
       </Layout>
     );
   }
+
+  const todaysGain = summary?.todays_gain || 0;
+  const gainPositive = todaysGain >= 0;
 
   return (
     <Layout>
@@ -121,7 +107,7 @@ const Dashboard = () => {
                     {formatCurrency(summary?.todays_gain)}
                   </span>
                 </div>
-                <span className="text-[#9CA3AF] text-sm">Today's Gain</span>
+                <span className="text-[#9CA3AF] text-sm">Unrealised Gain</span>
               </div>
             </div>
           </Card>
@@ -132,32 +118,32 @@ const Dashboard = () => {
           <MetricCard
             title="Monthly Income"
             value={summary?.monthly_income || 0}
-            change={5.2}
-            changeType="positive"
+            change={summary?.monthly_income_change_pct}
+            changeType={(summary?.monthly_income_change_pct || 0) >= 0 ? 'positive' : 'negative'}
             icon={TrendUp}
             index={0}
           />
           <MetricCard
             title="Monthly Expense"
             value={summary?.monthly_expense || 0}
-            change={2.1}
-            changeType="negative"
+            change={summary?.monthly_expense_change_pct}
+            changeType={(summary?.monthly_expense_change_pct || 0) <= 0 ? 'positive' : 'negative'}
             icon={TrendDown}
             index={1}
           />
           <MetricCard
             title="Mutual Funds"
             value={summary?.mutual_fund_value || 0}
-            change={8.5}
-            changeType="positive"
+            change={summary?.mutual_fund_gain_pct}
+            changeType={(summary?.mutual_fund_gain_pct || 0) >= 0 ? 'positive' : 'negative'}
             icon={ChartPieSlice}
             index={2}
           />
           <MetricCard
             title="Stocks"
             value={summary?.stocks_value || 0}
-            change={12.3}
-            changeType="positive"
+            change={summary?.stocks_gain_pct}
+            changeType={(summary?.stocks_gain_pct || 0) >= 0 ? 'positive' : 'negative'}
             icon={CurrencyCircleDollar}
             index={3}
           />
@@ -205,8 +191,14 @@ const Dashboard = () => {
               </h3>
               <p className="text-[#9CA3AF] text-sm mt-1">Last 6 months</p>
             </div>
-            <div className="h-80">
-              <NetWorthChart data={netWorthData} />
+            <div className="h-80" data-testid="net-worth-history-chart">
+              {netWorthHistory.length > 0 ? (
+                <NetWorthChart data={netWorthHistory} />
+              ) : (
+                <div className="h-full flex items-center justify-center text-[#6B7280] text-sm">
+                  Not enough data yet. Add income, expenses or investments to see your trend.
+                </div>
+              )}
             </div>
           </Card>
 
@@ -218,8 +210,14 @@ const Dashboard = () => {
               </h3>
               <p className="text-[#9CA3AF] text-sm mt-1">Current distribution</p>
             </div>
-            <div className="h-80">
-              <AssetAllocationChart data={assetAllocationData} />
+            <div className="h-80" data-testid="asset-allocation-chart">
+              {assetAllocation.length > 0 ? (
+                <AssetAllocationChart data={assetAllocation} />
+              ) : (
+                <div className="h-full flex items-center justify-center text-[#6B7280] text-sm">
+                  No assets recorded yet. Add a mutual fund, stock, FD, PPF, real estate, or gold entry.
+                </div>
+              )}
             </div>
           </Card>
 
@@ -231,13 +229,14 @@ const Dashboard = () => {
               </h3>
               <p className="text-[#9CA3AF] text-sm mt-1">Breakdown by category</p>
             </div>
-            <div className="h-80">
-              <ExpenseChart data={expenseByCategory.length > 0 ? expenseByCategory : [
-                { category: 'Food', amount: 15000 },
-                { category: 'Travel', amount: 8000 },
-                { category: 'Bills', amount: 12000 },
-                { category: 'Shopping', amount: 20000 },
-              ]} />
+            <div className="h-80" data-testid="expense-category-chart">
+              {expenseByCategory.length > 0 ? (
+                <ExpenseChart data={expenseByCategory} />
+              ) : (
+                <div className="h-full flex items-center justify-center text-[#6B7280] text-sm">
+                  No expenses recorded this month.
+                </div>
+              )}
             </div>
           </Card>
         </div>
@@ -259,48 +258,52 @@ const Dashboard = () => {
               View All
             </Button>
           </div>
-          <div className="space-y-4">
-            {recentTransactions.map((transaction) => (
-              <div
-                key={transaction.id}
-                className="flex items-center justify-between p-4 bg-[#060908]/40 rounded-xl hover:bg-[#060908]/60 transition-colors"
-              >
-                <div className="flex items-center gap-4">
-                  <div
-                    className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                      transaction.type === 'income'
-                        ? 'bg-[#10B981]/10 text-[#10B981]'
-                        : transaction.type === 'expense'
-                        ? 'bg-[#F43F5E]/10 text-[#F43F5E]'
-                        : 'bg-[#FBBF24]/10 text-[#FBBF24]'
-                    }`}
-                  >
-                    {transaction.type === 'income' ? (
-                      <TrendUp size={20} weight="bold" />
-                    ) : transaction.type === 'expense' ? (
-                      <TrendDown size={20} weight="bold" />
-                    ) : (
-                      <ChartPieSlice size={20} weight="bold" />
-                    )}
+          <div className="space-y-4" data-testid="recent-transactions-list">
+            {recentTransactions.length === 0 ? (
+              <p className="text-[#9CA3AF] text-center py-8">No transactions yet. Add an expense, income or investment to get started.</p>
+            ) : (
+              recentTransactions.map((transaction) => (
+                <div
+                  key={transaction.id}
+                  className="flex items-center justify-between p-4 bg-[#060908]/40 rounded-xl hover:bg-[#060908]/60 transition-colors"
+                >
+                  <div className="flex items-center gap-4">
+                    <div
+                      className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                        transaction.type === 'income'
+                          ? 'bg-[#10B981]/10 text-[#10B981]'
+                          : transaction.type === 'expense'
+                          ? 'bg-[#F43F5E]/10 text-[#F43F5E]'
+                          : 'bg-[#FBBF24]/10 text-[#FBBF24]'
+                      }`}
+                    >
+                      {transaction.type === 'income' ? (
+                        <TrendUp size={20} weight="bold" />
+                      ) : transaction.type === 'expense' ? (
+                        <TrendDown size={20} weight="bold" />
+                      ) : (
+                        <ChartPieSlice size={20} weight="bold" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-white font-medium">{transaction.description}</p>
+                      <p className="text-[#9CA3AF] text-sm">{transaction.category}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-white font-medium">{transaction.description}</p>
-                    <p className="text-[#9CA3AF] text-sm">{transaction.category}</p>
+                  <div className="text-right">
+                    <p
+                      className={`font-medium tabular-nums ${
+                        transaction.type === 'income' ? 'text-[#10B981]' : 'text-white'
+                      }`}
+                    >
+                      {transaction.type === 'income' ? '+' : '-'}
+                      {formatCurrency(transaction.amount)}
+                    </p>
+                    <p className="text-[#6B7280] text-sm">{formatDate(transaction.date)}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p
-                    className={`font-medium tabular-nums ${
-                      transaction.type === 'income' ? 'text-[#10B981]' : 'text-white'
-                    }`}
-                  >
-                    {transaction.type === 'income' ? '+' : '-'}
-                    {formatCurrency(transaction.amount)}
-                  </p>
-                  <p className="text-[#6B7280] text-sm">{formatDate(transaction.date)}</p>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </Card>
 
