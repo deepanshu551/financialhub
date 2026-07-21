@@ -98,17 +98,13 @@ const Dashboard = () => {
                 style={{ fontFamily: 'Outfit' }}
                 data-testid="net-worth-value"
               >
-                {formatCurrency(summary?.net_worth || 0)}
+                {formatCurrency(summary?.net_worth)}
               </h1>
               <div className="flex items-center gap-3">
-                <div className={`flex items-center gap-2 border px-4 py-2 rounded-lg ${gainPositive ? 'bg-[#10B981]/10 border-[#10B981]/20' : 'bg-[#F43F5E]/10 border-[#F43F5E]/20'}`}>
-                  {gainPositive ? (
-                    <TrendUp size={20} weight="bold" className="text-[#10B981]" />
-                  ) : (
-                    <TrendDown size={20} weight="bold" className="text-[#F43F5E]" />
-                  )}
-                  <span className={`font-medium tabular-nums ${gainPositive ? 'text-[#10B981]' : 'text-[#F43F5E]'}`} data-testid="todays-gain">
-                    {formatCurrency(Math.abs(todaysGain))}
+                <div className="flex items-center gap-2 bg-[#10B981]/10 border border-[#10B981]/20 px-4 py-2 rounded-lg">
+                  <TrendUp size={20} weight="bold" className="text-[#10B981]" />
+                  <span className="text-[#10B981] font-medium tabular-nums">
+                    {formatCurrency(summary?.todays_gain)}
                   </span>
                 </div>
                 <span className="text-[#9CA3AF] text-sm">Unrealised Gain</span>
