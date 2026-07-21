@@ -638,10 +638,15 @@ async def get_full_dashboard_summary(user: dict = Depends(current_user)):
     """Complete dashboard with all asset classes."""
     now = datetime.now(timezone.utc)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    # Previous month range
+    prev_month_end = month_start - timedelta(seconds=1)
+    prev_month_start = prev_month_end.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     
     # Fetch all data in parallel
     expenses = await db.expenses.find({"user_id": user["id"], "date": {"$gte": month_start}}, {"_id": 0}).to_list(1000)
     income_list = await db.income.find({"user_id": user["id"], "date": {"$gte": month_start}}, {"_id": 0}).to_list(1000)
+    prev_expenses = await db.expenses.find({"user_id": user["id"], "date": {"$gte": prev_month_start, "$lt": month_start}}, {"_id": 0}).to_list(1000)
+    prev_income = await db.income.find({"user_id": user["id"], "date": {"$gte": prev_month_start, "$lt": month_start}}, {"_id": 0}).to_list(1000)
     mf_list = await db.mutual_funds.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
     stocks_list = await db.stocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
     fds = await db.fixed_deposits.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
@@ -664,14 +669,34 @@ async def get_full_dashboard_summary(user: dict = Depends(current_user)):
     net_worth = total_assets - loan_outstanding
     todays_gain = (mf_current - mf_invested) + (stocks_current - stocks_invested)
     
+    # Month-over-month change %
+    monthly_income_val = sum(i["amount"] for i in income_list)
+    monthly_expense_val = sum(e["amount"] for e in expenses)
+    prev_income_val = sum(i["amount"] for i in prev_income)
+    prev_expense_val = sum(e["amount"] for e in prev_expenses)
+    
+    def _pct_change(curr: float, prev: float) -> Optional[float]:
+        if prev == 0:
+            return None
+        return round(((curr - prev) / prev) * 100, 1)
+    
+    def _gain_pct(current: float, invested: float) -> Optional[float]:
+        if invested == 0:
+            return None
+        return round(((current - invested) / invested) * 100, 1)
+    
     return {
         "net_worth": net_worth,
         "total_assets": total_assets,
         "todays_gain": todays_gain,
-        "monthly_expense": sum(e["amount"] for e in expenses),
-        "monthly_income": sum(i["amount"] for i in income_list),
+        "monthly_expense": monthly_expense_val,
+        "monthly_income": monthly_income_val,
+        "monthly_income_change_pct": _pct_change(monthly_income_val, prev_income_val),
+        "monthly_expense_change_pct": _pct_change(monthly_expense_val, prev_expense_val),
         "mutual_fund_value": mf_current,
+        "mutual_fund_gain_pct": _gain_pct(mf_current, mf_invested),
         "stocks_value": stocks_current,
+        "stocks_gain_pct": _gain_pct(stocks_current, stocks_invested),
         "fd_value": fd_total,
         "ppf_value": ppf_total,
         "real_estate_value": real_estate_value,
@@ -702,6 +727,72 @@ async def get_asset_allocation(user: dict = Depends(current_user)):
     
     total = sum(a["value"] for a in allocation) or 1
     return [{**a, "percentage": round((a["value"] / total) * 100, 1)} for a in allocation if a["value"] > 0]
+
+@api_router.get("/dashboard/net-worth-history")
+async def get_net_worth_history(user: dict = Depends(current_user)):
+    """Compute month-end net worth for the last 6 months from stored assets & liabilities.
+    
+    Approximation: For each month-end M we include only assets whose recorded start/purchase
+    date is on or before M. FD principal, MF/Stock invested_value, Real Estate purchase_cost,
+    Gold purchase_price, and PPF current_balance are treated as the recorded value at that
+    point in time; loans are subtracted at their current outstanding when they existed.
+    Cumulative income − expense flows through the months on top of this.
+    """
+    now = datetime.now(timezone.utc)
+    # Build list of 6 month-end datetimes (oldest first)
+    months = []
+    year = now.year
+    month = now.month
+    for _ in range(6):
+        # last microsecond of the month
+        if month == 12:
+            next_month_start = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+        else:
+            next_month_start = datetime(year, month + 1, 1, tzinfo=timezone.utc)
+        month_end = next_month_start - timedelta(microseconds=1)
+        months.append(month_end)
+        # step back one month
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+    months.reverse()
+    
+    # Fetch all relevant docs once
+    mf_list = await db.mutual_funds.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    stocks_list = await db.stocks.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    fds = await db.fixed_deposits.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    ppfs = await db.ppf_accounts.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    real_estate = await db.real_estate.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    gold = await db.gold.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    loans = await db.loans.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+    expenses = await db.expenses.find({"user_id": user["id"]}, {"_id": 0}).to_list(5000)
+    income_list = await db.income.find({"user_id": user["id"]}, {"_id": 0}).to_list(5000)
+    
+    def _to_dt(v):
+        if isinstance(v, datetime):
+            return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    
+    series = []
+    for m_end in months:
+        mf_val = sum(f["current_value"] for f in mf_list if _to_dt(f["purchase_date"]) <= m_end)
+        stk_val = sum(s["quantity"] * s["current_price"] for s in stocks_list if _to_dt(s["purchase_date"]) <= m_end)
+        fd_val = sum(fd["principal"] for fd in fds if _to_dt(fd["start_date"]) <= m_end)
+        ppf_val = sum(p["current_balance"] for p in ppfs if _to_dt(p["opening_date"]) <= m_end)
+        re_val = sum(r["current_market_value"] for r in real_estate if _to_dt(r["purchase_date"]) <= m_end)
+        gold_val = sum(g["current_price"] for g in gold if _to_dt(g["purchase_date"]) <= m_end)
+        loan_val = sum(l["outstanding"] for l in loans if _to_dt(l["start_date"]) <= m_end)
+        # Cumulative cash surplus up to m_end
+        inc_val = sum(i["amount"] for i in income_list if _to_dt(i["date"]) <= m_end)
+        exp_val = sum(e["amount"] for e in expenses if _to_dt(e["date"]) <= m_end)
+        net = mf_val + stk_val + fd_val + ppf_val + re_val + gold_val + (inc_val - exp_val) - loan_val
+        series.append({
+            "month": m_end.strftime("%b"),
+            "year": m_end.year,
+            "value": round(net, 2),
+        })
+    return series
 
 # ============ ALPHA VANTAGE ROUTES ============
 
