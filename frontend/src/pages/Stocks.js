@@ -5,11 +5,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import axiosInstance from '@/lib/axios';
 import { formatCurrency } from '@/lib/utils';
 import { computeNextSipDate, sipCadenceLabel } from '@/lib/sipUtils';
-import { Plus, CurrencyCircleDollar, TrendUp } from '@phosphor-icons/react';
+import { Plus, CurrencyCircleDollar, TrendUp, Trash } from '@phosphor-icons/react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 
@@ -17,6 +28,7 @@ const Stocks = () => {
   const [stocks, setStocks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [formData, setFormData] = useState({
     stock_name: '',
     ticker: '',
@@ -93,6 +105,19 @@ const Stocks = () => {
     } catch (error) {
       toast.error('Failed to add stock');
       console.error('Error adding stock:', error);
+    }
+  };
+
+  const handleDelete = async (stockId) => {
+    try {
+      await axiosInstance.delete(`/stocks/${stockId}`);
+      toast.success('Stock deleted');
+      fetchStocks();
+    } catch (error) {
+      toast.error('Failed to delete stock');
+      console.error('Error deleting stock:', error);
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -375,13 +400,51 @@ const Stocks = () => {
                           )}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right flex flex-col items-end gap-2">
                         <p className="text-white font-medium tabular-nums">{formatCurrency(current)}</p>
                         <p className="text-[#6B7280] text-sm">Invested: {formatCurrency(invested)}</p>
                         <div className={`flex items-center justify-end gap-1 mt-1 ${gain >= 0 ? 'text-[#10B981]' : 'text-[#F43F5E]'}`}>
                           <TrendUp size={14} weight="bold" />
                           <span className="text-sm tabular-nums">{formatCurrency(Math.abs(gain))} ({gainPct}%)</span>
                         </div>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              data-testid={`delete-stock-${index}`}
+                              className="text-[#F43F5E] hover:bg-[#F43F5E]/10 hover:text-[#F43F5E] h-8 w-8"
+                              aria-label={`Delete ${stock.stock_name}`}
+                            >
+                              <Trash size={16} />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="bg-[#0C1310] border-white/10 text-white">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-white" style={{ fontFamily: 'Outfit' }}>
+                                Delete this stock?
+                              </AlertDialogTitle>
+                              <AlertDialogDescription className="text-[#9CA3AF]">
+                                This will permanently remove <span className="text-white font-medium">{stock.stock_name}</span> ({stock.ticker}) from your portfolio. This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel className="bg-transparent border-white/10 text-white hover:bg-white/5 hover:text-white">
+                                Cancel
+                              </AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => {
+                                  setDeletingId(stock.id);
+                                  handleDelete(stock.id);
+                                }}
+                                className="bg-[#F43F5E] hover:bg-[#E11D48] text-white border-none"
+                                data-testid={`confirm-delete-stock-${index}`}
+                              >
+                                Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </div>
                   </motion.div>
